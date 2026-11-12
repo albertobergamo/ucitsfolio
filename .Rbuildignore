@@ -1,0 +1,11 @@
+^legacy$
+^AGENTS\.md$
+^\.github$
+^_pkgdown\.yml$
+^docs$
+^\.claude$
+^\.DS_Store$
+^.*\.Rproj$
+^\.Rproj\.user$
+^data-raw$
+^README\.Rmd$

@@ -1,0 +1,18 @@
+Package: ucitsport
+Title: Constrained Portfolio Construction Toolkit
+Version: 0.1.0
+Authors@R: person("Alberto", "Bergamo", email = "albibergamo@gmail.com", role = c("aut", "cre"))
+Description: S4 classes for assets, portfolios and strategies, together with
+    portfolio constraints including the UCITS 5/10/40 diversification rule.
+License: GPL-3
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+Depends: R (>= 4.1.0)
+Imports: methods, stats, quadprog
+Suggests: testthat (>= 3.0.0), tidyquant, ggplot2, knitr, rmarkdown
+Config/testthat/edition: 3
+Config/roxygen2/version: 8.1.1
+LazyData: true
+VignetteBuilder: knitr
+URL: https://github.com/<user>/ucitsport
+BugReports: https://github.com/<user>/ucitsport/issues

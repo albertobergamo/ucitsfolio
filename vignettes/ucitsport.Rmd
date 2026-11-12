@@ -1,0 +1,114 @@
+---
+title: "Constrained portfolio construction with ucitsport"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Constrained portfolio construction with ucitsport}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7,
+                      fig.height = 4, dpi = 80)
+has_gg <- requireNamespace("ggplot2", quietly = TRUE)
+library(ucitsport)
+```
+
+This vignette uses only simulated data shipped with the package: `sim_returns`
+(260 weekly simple returns of 32 assets from a three-factor model) and
+`sim_assets` (32 `Asset` objects over 24 issuers; eight issuers hold both an
+equity and a bond).
+
+```{r data}
+dim(sim_returns)
+table(vapply(sim_assets, function(a) a@asset_class, ""))
+issuer <- vapply(sim_assets, function(a) a@issuer, "")
+table(table(issuer))  # assets per issuer
+```
+
+## Covariance estimators
+
+With 32 assets and 260 weeks the sample covariance is noisy. `cov_estimate()`
+offers Ledoit-Wolf shrinkage and random-matrix-theory eigenvalue clipping.
+
+```{r cov}
+est <- c("sample", "ledoit_wolf", "rmt_clip")
+covs <- lapply(setNames(est, est), function(m) cov_estimate(sim_returns, m))
+cond <- vapply(covs, kappa, numeric(1), exact = TRUE)
+round(cond)  # condition numbers
+attr(covs$rmt_clip, "eigen_clipped")
+```
+
+## Issuer-aware UCITS optimisation
+
+The UCITS 5/10/40 rule is applied to issuer totals: no issuer above 10%, and
+issuers above 5% add up to at most 40%.
+
+```{r optimise}
+cons <- list(LongOnly(), FullInvestment(), Ucits51040())
+mu <- colMeans(sim_returns)
+w <- optimise_weights(mu, covs$ledoit_wolf, cons,
+                      objective = "mean_variance", risk_aversion = 10,
+                      assets = unname(sim_assets))
+tot <- sort(tapply(w, issuer, sum), decreasing = TRUE)
+round(head(tot, 8), 3)
+c(sum = sum(w), max_issuer = max(tot), above_5pct = sum(tot[tot > 0.05 + 1e-8]))
+is_satisfied(Ucits51040(), w, unname(sim_assets))
+```
+
+```{r frontier, eval = has_gg}
+plot_frontier(mu, covs$ledoit_wolf, list(LongOnly(), Ucits51040()),
+              assets = unname(sim_assets), n_points = 12, label_assets = FALSE)
+```
+
+## Backtest of three strategies
+
+One strategy per covariance estimator, each re-optimising every 13 weeks on a
+trailing 104-week window under the same constraints and 10 bps costs.
+
+```{r backtest}
+make_strategy <- function(method) {
+  Strategy(method,
+           function(returns, assets) {
+             optimise_weights(colMeans(returns), cov_estimate(returns, method),
+                              cons, objective = "mean_variance",
+                              risk_aversion = 10, assets = assets)
+           },
+           constraints = cons, rebalance_every = 13)
+}
+results <- lapply(est, function(m)
+  backtest(sim_returns, make_strategy(m), assets = unname(sim_assets),
+           window = 104, cost_bps = 10))
+names(results) <- est
+results$ledoit_wolf
+```
+
+```{r summary}
+tab <- t(vapply(results, summary, numeric(10), periods_per_year = 52))
+knitr::kable(round(tab, 3))
+```
+
+`n_drift_breaches` counts compliance-log rows where weights, after drifting
+with market returns between rebalances, no longer satisfy a constraint. The
+backtest logs such breaches and does not repair them.
+
+```{r plots, eval = has_gg}
+plot_weights(results, top_n = 8)
+plot_drawdown(results)
+```
+
+## Real data
+
+Real prices can be fetched with tidyquant. This chunk is not evaluated, since
+it needs network access.
+
+```{r real, eval = FALSE}
+library(tidyquant)
+tickers <- c("SPY", "AGG", "GLD", "EFA")
+px <- tq_get(tickers, from = "2015-01-01")
+wide <- tidyr::pivot_wider(px[, c("symbol", "date", "adjusted")],
+                           names_from = symbol, values_from = adjusted)
+r <- as.matrix(wide[-1, -1] / wide[-nrow(wide), -1] - 1)
+rownames(r) <- as.character(wide$date[-1])
+res <- backtest(r, make_strategy("ledoit_wolf"), window = 252)
+```

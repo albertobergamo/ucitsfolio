@@ -1,0 +1,80 @@
+# ucitsport 0.1.0
+
+* **Breaking (v0.0.x):** `Strategy` now has slots `constraints` (list of
+  `Constraint`) and `rebalance_every` (positive integer, rows); the
+  `rebalance_freq` slot is removed. `backtest()` reads both from the strategy
+  and no longer takes `constraints` or `rebalance_every` arguments.
+* `optimise_weights()` gains `assets`; UCITS 5/10/40 is now enforced on issuer
+  totals (one QP row per issuer, demotion of the smallest large issuer).
+* `cov_estimate(method = "rmt_clip")` returns attribute `"eigen_clipped"`.
+
+* M4: simulated data (`sim_returns`, `sim_assets`), `plot_frontier()`,
+  `plot_weights()`, `plot_drawdown()`, vignette, README, pkgdown config and
+  R-CMD-check workflow.
+* M1: package skeleton, S4 classes (`Asset`, `Portfolio`, `Strategy`) and
+  constraints (`LongOnly`, `FullInvestment`, `BoxConstraint`, `GroupCap`,
+  `Ucits51040`) with the `is_satisfied()` generic.
+
+## Decisions
+
+* `legacy/R-FinanceProject/R/02_classes.R` and the `_Bergamo` copy are identical;
+  the former was used as reference.
+* Legacy `Asset` held an `xts` return series and used tibble/dplyr/ggplot2/scales.
+  Those are not allowed imports, so `Asset` now carries only `ticker`,
+  `asset_class`, `issuer`; the `summary_stats`, `summary` and `plot` methods were
+  dropped (to return in later milestones if needed).
+* `Portfolio` keeps only `assets` and `weights` (legacy `constraints` and
+  `rebalance_freq` slots removed; rebalancing lives on `Strategy`). The legacy
+  "at least 2 assets" rule is kept.
+* `Strategy` holds `name`, `optimiser` (function) and `rebalance_freq`, one of
+  daily/weekly/monthly/quarterly/annual.
+* All constraint checks use a tolerance of 1e-8.
+* `GroupCap@groups` is a character vector with one group label per asset
+  (positional); the cap applies to each group's summed weight.
+* UCITS 5/10/40: weights are aggregated by issuer; an issuer above `max` breaches
+  the "max" rule; the summed weight of issuers above `single` must not exceed
+  `aggregate`. Weights are assumed long-only for this rule.
+* M2 `optimise_weights()`: weights always sum to 1 (full investment is enforced
+  even if `FullInvestment()` is not supplied); `Ucits51040()` implies long-only
+  and treats every asset as its own issuer (no `assets` argument yet);
+  `iterations` counts QPs solved. `is_satisfied()` for `Ucits51040` errors on
+  negative weights.
+* With UCITS 5/10/40, full investment needs at least 16 assets
+  (0.4 + 0.05 * (N - 4) >= 1); fewer gives an infeasibility error naming
+  `Ucits51040`. The brief's N in 12..40 test therefore expects that error for N < 16.
+* `ledoit_wolf` uses the 1/T-normalised sample covariance as in the 2004 paper;
+  `sample` uses T - 1.
+* M3 `backtest()`: takes an extra `constraints` argument (Strategy has no
+  constraints slot) used only for the compliance log; breaches are logged, never
+  repaired. Optimiser signature is `function(returns_window, assets)`; the
+  Strategy `rebalance_freq` slot is ignored in favour of `rebalance_every`.
+  Returns are simple returns; the start is cash (first-trade turnover 1); costs
+  are deducted from the period return but drift uses gross returns. The log
+  checks target weights at rebalance and drifted weights after every period.
+* `summary()` on a `BacktestResult` returns a named numeric vector;
+  `n_drift_breaches` counts unsatisfied post-drift log rows (per constraint per
+  period). VaR/CVaR are historical, empirical quantile (type 1), positive losses.
+* M2-fix: the gap where `optimise_weights()` was per-asset for UCITS is closed
+  by the `assets` argument (default `NULL`: each asset its own issuer). If the
+  demotion loop cannot reach compliance it stops with a heuristic-failure error.
+* `Strategy()` default `rebalance_every` is 21 rows and default `constraints`
+  is an empty list.
+* With `BoxConstraint(0, 0.08)` plus UCITS, full investment needs N >= 17
+  (0.4 + 0.05 * (N - 5)); the 200-seed test expects an infeasibility error for
+  N = 16 as well as N < 16 and excludes those seeds from the statistics.
+* A 20-asset universe with shared issuers is only UCITS-feasible with at least
+  16 distinct issuers; the issuer test uses 17.
+* `infeasible_message()` labels the binding cap as BoxConstraint, Ucits51040
+  asset cap or Ucits51040 issuer cap (ties resolved in that order).
+* M4 plots: `plot_weights()` and `plot_drawdown()` take a `BacktestResult` or a
+  list of them (facets / overlay), and `plot_weights()` shows the top assets plus
+  "Other". `plot_frontier()` traces the frontier by solving mean-variance over a
+  risk-aversion grid (so every point is constraint-compliant) instead of the
+  legacy target-return grid. Legacy `plot_cumulative_returns` and
+  `plot_correlation` were not ported (not requested). No ggrepel; labels use
+  `check_overlap`. `.data` is taken from `ggplot2::.data` to avoid importing rlang.
+* M4 data: 16 equities, 10 bonds, 6 commodities; 8 issuers hold an equity and a
+  bond. Weekly dates are synthetic (from 2019-01-04). Data saved with
+  `version = 2` and xz compression for compatibility.
+* M4: the check NOTE "unable to verify current time" appears only offline and is
+  environmental.

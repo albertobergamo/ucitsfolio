@@ -1,0 +1,18 @@
+url: ~
+template:
+  bootstrap: 5
+reference:
+  - title: Classes
+    contents: [Asset, Portfolio, Strategy, "Asset-class", "Portfolio-class", "Strategy-class"]
+  - title: Constraints
+    contents: [LongOnly, FullInvestment, BoxConstraint, GroupCap, Ucits51040, "Constraint-class", is_satisfied]
+  - title: Covariance
+    contents: [cov_estimate]
+  - title: Optimisation
+    contents: [optimise_weights]
+  - title: Backtest
+    contents: [backtest, "BacktestResult-class", var_historical, cvar_historical]
+  - title: Plots
+    contents: [plot_frontier, plot_weights, plot_drawdown]
+  - title: Data
+    contents: [sim_returns, sim_assets]
