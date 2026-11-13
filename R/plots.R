@@ -13,7 +13,10 @@ plot_theme <- function() {
   ggplot2::theme_minimal(base_size = 12) +
     ggplot2::theme(plot.title = ggplot2::element_text(face = "bold"),
                    plot.subtitle = ggplot2::element_text(colour = "grey40"),
+                   plot.title.position = "plot",
+                   panel.grid.major = ggplot2::element_line(colour = "grey92"),
                    panel.grid.minor = ggplot2::element_blank(),
+                   strip.text = ggplot2::element_text(face = "bold", hjust = 0),
                    legend.position = "bottom")
 }
 
@@ -202,4 +205,264 @@ plot_drawdown <- function(x) {
     plot_theme()
   if (length(res) == 1) p <- p + ggplot2::theme(legend.position = "none")
   p
+}
+
+# Percentage label with one decimal, no scales dependency.
+pct1 <- function(v) sprintf("%.1f%%", 100 * v)
+
+#' Plot a weight allocation
+#'
+#' Horizontal bars of one weight vector, sorted by weight and labelled with
+#' one-decimal percentages. Weights below `min_weight` are dropped. With
+#' `ucits`, the bars are issuer totals: issuers above `ucits@single` get a
+#' distinct fill, dashed vertical lines mark `ucits@single` and `ucits@max`,
+#' and the subtitle reports the summed weight of the issuers above `single`
+#' against `ucits@aggregate`. Requires \pkg{ggplot2}.
+#'
+#' @param weights Numeric weight vector.
+#' @param assets Optional list of [Asset-class] objects, one per weight (labels
+#'   are their tickers); otherwise `names(weights)` is used.
+#' @param ucits Optional [Ucits51040-class] object; requires `assets`.
+#' @param min_weight Weights (or issuer totals) below this are not drawn.
+#' @return A `ggplot` object.
+#' @examples
+#' if (requireNamespace("ggplot2", quietly = TRUE)) {
+#'   w <- rep(1 / 32, 32)
+#'   plot_allocation(w, unname(sim_assets))
+#'   plot_allocation(w, unname(sim_assets), ucits = Ucits51040())
+#' }
+#' @export
+plot_allocation <- function(weights, assets = NULL, ucits = NULL, min_weight = 1e-4) {
+  require_ggplot2()
+  .data <- ggplot2::.data  # pronoun for aes(); avoids an rlang import
+  if (!is.numeric(weights) || length(weights) == 0 || anyNA(weights))
+    stop("weights must be a non-missing numeric vector", call. = FALSE)
+  if (!is.numeric(min_weight) || length(min_weight) != 1 || is.na(min_weight))
+    stop("min_weight must be a single number", call. = FALSE)
+  if (!is.null(assets)) {
+    if (!is.list(assets) || length(assets) != length(weights) ||
+        !all(vapply(assets, is, logical(1), "Asset")))
+      stop("assets must be a list of Asset objects, one per weight", call. = FALSE)
+    labels <- vapply(assets, function(a) a@ticker, character(1))
+  } else labels <- if (is.null(names(weights))) paste0("V", seq_along(weights)) else names(weights)
+  w <- as.numeric(weights)
+  if (!is.null(ucits)) {
+    if (!is(ucits, "Ucits51040")) stop("ucits must be a Ucits51040 object", call. = FALSE)
+    if (is.null(assets)) stop("assets are required when ucits is given", call. = FALSE)
+    iss <- vapply(assets, function(a) a@issuer, character(1))
+    tot <- tapply(w, iss, sum)
+    labels <- names(tot); w <- as.numeric(tot)
+  }
+  keep <- w >= min_weight
+  if (!any(keep)) stop("no weight is above min_weight", call. = FALSE)
+  dat <- data.frame(label = labels[keep], weight = w[keep], stringsAsFactors = FALSE)
+  dat <- dat[order(dat$weight), , drop = FALSE]
+  dat$label <- factor(dat$label, levels = dat$label)
+  if (is.null(ucits)) {
+    p <- ggplot2::ggplot(dat, ggplot2::aes(x = .data$weight, y = .data$label)) +
+      ggplot2::geom_col(fill = plot_palette[3], width = 0.7) +
+      ggplot2::labs(title = "Portfolio allocation", x = "Weight", y = NULL)
+  } else {
+    lab_hi <- paste("Above", pct1(ucits@single))
+    dat$group <- factor(ifelse(dat$weight > ucits@single, lab_hi, "Other issuers"),
+                        levels = c(lab_hi, "Other issuers"))
+    agg <- sum(dat$weight[dat$weight > ucits@single])
+    p <- ggplot2::ggplot(dat, ggplot2::aes(x = .data$weight, y = .data$label,
+                                           fill = .data$group)) +
+      ggplot2::geom_col(width = 0.7) +
+      ggplot2::geom_vline(xintercept = c(ucits@single, ucits@max),
+                          linetype = "dashed", colour = "grey30") +
+      ggplot2::scale_fill_manual(values = stats::setNames(
+        c(plot_palette[2], plot_palette[3]), levels(dat$group)), drop = FALSE) +
+      ggplot2::labs(title = "Allocation by issuer",
+                    subtitle = sprintf("Issuers above %s: %s of the portfolio (limit %s)",
+                                       gsub("\\.0%", "%", pct1(ucits@single)), pct1(agg),
+                                       gsub("\\.0%", "%", pct1(ucits@aggregate))),
+                    x = "Weight", y = NULL, fill = NULL)
+  }
+  p +
+    ggplot2::geom_text(ggplot2::aes(label = pct1(.data$weight)), hjust = -0.1, size = 3) +
+    ggplot2::scale_x_continuous(labels = function(v) paste0(round(100 * v, 1), "%"),
+                                expand = ggplot2::expansion(mult = c(0, 0.12))) +
+    plot_theme()
+}
+
+#' Plot growth of 1
+#'
+#' Wealth `cumprod(1 + returns)` of the net returns of a backtest, one line per
+#' strategy. Requires \pkg{ggplot2}.
+#'
+#' @param x A [BacktestResult-class], or a list of them.
+#' @param log_scale Use a log10 y axis.
+#' @return A `ggplot` object.
+#' @examples
+#' if (requireNamespace("ggplot2", quietly = TRUE)) {
+#'   st <- Strategy("equal weight", function(r, a) rep(1 / ncol(r), ncol(r)),
+#'                  rebalance_every = 13)
+#'   plot_performance(backtest(sim_returns[, 1:12], st, window = 52))
+#' }
+#' @export
+plot_performance <- function(x, log_scale = FALSE) {
+  require_ggplot2()
+  .data <- ggplot2::.data  # pronoun for aes(); avoids an rlang import
+  res <- as_result_list(x)
+  dat <- do.call(rbind, lapply(names(res), function(nm) {
+    r <- res[[nm]]
+    data.frame(strategy = nm, x = result_x(r), wealth = cumprod(1 + r@returns),
+               stringsAsFactors = FALSE)
+  }))
+  p <- ggplot2::ggplot(dat, ggplot2::aes(x = .data$x, y = .data$wealth,
+                                         colour = .data$strategy)) +
+    ggplot2::geom_hline(yintercept = 1, colour = "grey70") +
+    ggplot2::geom_line(linewidth = 0.9) +
+    ggplot2::scale_colour_manual(values = plot_palette) +
+    ggplot2::labs(title = "Cumulative performance (net of costs)", x = NULL,
+                  y = "Growth of 1", colour = NULL) +
+    plot_theme()
+  if (isTRUE(log_scale)) p <- p + ggplot2::scale_y_log10()
+  if (length(res) == 1) p <- p + ggplot2::theme(legend.position = "none")
+  p
+}
+
+#' Plot a correlation heatmap
+#'
+#' Tiles of the correlation matrix (`stats::cov2cor()` of `sigma`), with a
+#' diverging fill centred on 0. Assets are optionally ordered by average-linkage
+#' hierarchical clustering on `1 - correlation`. Requires \pkg{ggplot2}.
+#'
+#' @param sigma Square symmetric covariance or correlation matrix.
+#' @param cluster Order assets by hierarchical clustering.
+#' @param show_values Print the correlations in the tiles.
+#' @return A `ggplot` object.
+#' @examples
+#' if (requireNamespace("ggplot2", quietly = TRUE)) {
+#'   plot_correlation(stats::cov(sim_returns[, 1:12]))
+#' }
+#' @export
+plot_correlation <- function(sigma, cluster = TRUE, show_values = ncol(sigma) <= 15) {
+  require_ggplot2()
+  .data <- ggplot2::.data  # pronoun for aes(); avoids an rlang import
+  if (!is.matrix(sigma) || !is.numeric(sigma) || nrow(sigma) != ncol(sigma) ||
+      nrow(sigma) < 2 || anyNA(sigma) || !isSymmetric(unname(sigma)))
+    stop("sigma must be a square symmetric numeric matrix (at least 2 x 2)",
+         call. = FALSE)
+  if (any(diag(sigma) <= 0)) stop("sigma must have a positive diagonal", call. = FALSE)
+  cr <- stats::cov2cor(sigma)
+  nm <- if (is.null(colnames(sigma))) paste0("V", seq_len(ncol(sigma))) else colnames(sigma)
+  dimnames(cr) <- list(nm, nm)
+  ord <- if (isTRUE(cluster))
+    stats::hclust(stats::as.dist(1 - cr), "average")$order else seq_along(nm)
+  cr <- cr[ord, ord]
+  dat <- data.frame(row = factor(rep(rownames(cr), times = ncol(cr)), levels = rev(rownames(cr))),
+                    col = factor(rep(colnames(cr), each = nrow(cr)), levels = colnames(cr)),
+                    value = as.vector(cr))
+  p <- ggplot2::ggplot(dat, ggplot2::aes(x = .data$col, y = .data$row, fill = .data$value)) +
+    ggplot2::geom_tile(colour = "white") +
+    ggplot2::scale_fill_gradient2(low = plot_palette[3], mid = "white",
+                                  high = plot_palette[2], midpoint = 0,
+                                  limits = c(-1, 1)) +
+    ggplot2::coord_fixed() +
+    ggplot2::labs(title = "Correlation", x = NULL, y = NULL, fill = NULL) +
+    plot_theme() +
+    ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 45, hjust = 1),
+                   panel.grid.major = ggplot2::element_blank(),
+                   legend.position = "right")
+  if (isTRUE(show_values))
+    p <- p + ggplot2::geom_text(ggplot2::aes(label = sprintf("%.2f", .data$value)),
+                                size = 2.8)
+  p
+}
+
+#' Plot constraint compliance over a backtest
+#'
+#' Tiles over time (x) by constraint (y) showing whether the drifted weights at
+#' the end of each period satisfied the constraint; a rug on the x axis marks
+#' the rebalance steps. The subtitle counts breached period-constraint pairs at
+#' rebalance and after drift. Requires \pkg{ggplot2}.
+#'
+#' @param x A single [BacktestResult-class] of a strategy with constraints.
+#' @return A `ggplot` object.
+#' @examples
+#' if (requireNamespace("ggplot2", quietly = TRUE)) {
+#'   st <- Strategy("equal weight", function(r, a) rep(1 / ncol(r), ncol(r)),
+#'                  constraints = list(LongOnly(), BoxConstraint(0, 0.2)),
+#'                  rebalance_every = 13)
+#'   plot_compliance(backtest(sim_returns[, 1:12], st, window = 52))
+#' }
+#' @export
+plot_compliance <- function(x) {
+  require_ggplot2()
+  .data <- ggplot2::.data  # pronoun for aes(); avoids an rlang import
+  if (!is(x, "BacktestResult")) stop("x must be a single BacktestResult", call. = FALSE)
+  cl <- x@compliance
+  if (nrow(cl) == 0)
+    stop("the compliance log is empty; the strategy has no constraints", call. = FALSE)
+  xs <- result_x(x)
+  breach <- function(stage) sum(!cl$satisfied[cl$stage == stage])
+  subtitle <- sprintf("Breached period-constraint pairs: %d at rebalance, %d after drift",
+                      breach("rebalance"), breach("drift"))
+  dr <- cl[cl$stage == "drift", , drop = FALSE]
+  # Repeated constraint classes get a numeric suffix so each has its own row.
+  key <- paste(dr$step, dr$constraint)
+  occ <- stats::ave(seq_along(key), key, FUN = seq_along)
+  n_class <- table(dr$constraint[occ == 1])
+  dr$label <- ifelse(n_class[dr$constraint] > 1, paste0(dr$constraint, " #", occ),
+                     dr$constraint)
+  dr$x <- xs[dr$step]
+  dr$status <- factor(ifelse(dr$satisfied, "Compliant", "Breach"),
+                      levels = c("Compliant", "Breach"))
+  dr$label <- factor(dr$label, levels = rev(unique(dr$label)))
+  rb <- data.frame(x = xs[unique(cl$step[cl$stage == "rebalance"])])
+  ggplot2::ggplot(dr, ggplot2::aes(x = .data$x, y = .data$label, fill = .data$status)) +
+    ggplot2::geom_tile() +
+    ggplot2::geom_rug(data = rb, ggplot2::aes(x = .data$x), sides = "b",
+                      inherit.aes = FALSE, colour = "grey30") +
+    ggplot2::scale_fill_manual(values = c(Compliant = plot_palette[4],
+                                          Breach = plot_palette[2]), drop = FALSE) +
+    ggplot2::labs(title = "Constraint compliance after drift", subtitle = subtitle,
+                  x = NULL, y = NULL, fill = NULL) +
+    plot_theme()
+}
+
+#' Plot the eigenvalue spectrum of covariance estimators
+#'
+#' For each [cov_estimate()] method, the eigenvalues of the implied correlation
+#' matrix against their rank on a log10 axis, with the Marchenko-Pastur upper
+#' edge `(1 + sqrt(N / T))^2` as a dashed line. Eigenvalues below 1e-10 (the
+#' null space of a singular sample covariance) are not drawn. Requires
+#' \pkg{ggplot2}.
+#'
+#' @param returns A T x N numeric matrix of returns.
+#' @return A `ggplot` object.
+#' @examples
+#' if (requireNamespace("ggplot2", quietly = TRUE)) {
+#'   plot_spectrum(sim_returns[, 1:20])
+#' }
+#' @export
+plot_spectrum <- function(returns) {
+  require_ggplot2()
+  .data <- ggplot2::.data  # pronoun for aes(); avoids an rlang import
+  methods_all <- c(sample = "sample", ledoit_wolf = "ledoit_wolf", rmt_clip = "rmt_clip")
+  dat <- do.call(rbind, lapply(names(methods_all), function(m) {
+    cr <- stats::cov2cor(unclass(cov_estimate(returns, m)))
+    ev <- eigen((cr + t(cr)) / 2, symmetric = TRUE, only.values = TRUE)$values
+    data.frame(method = m, rank = seq_along(ev), eigenvalue = ev,
+               stringsAsFactors = FALSE)
+  }))
+  dat <- dat[dat$eigenvalue >= 1e-10, , drop = FALSE]
+  dat$method <- factor(dat$method, levels = names(methods_all))
+  edge <- (1 + sqrt(ncol(returns) / nrow(returns)))^2
+  ggplot2::ggplot(dat, ggplot2::aes(x = .data$rank, y = .data$eigenvalue,
+                                    colour = .data$method)) +
+    ggplot2::geom_hline(yintercept = edge, linetype = "dashed", colour = "grey40") +
+    ggplot2::annotate("text", x = max(dat$rank), y = edge,
+                      label = "Marchenko-Pastur upper edge", hjust = 1, vjust = -0.6,
+                      size = 3, colour = "grey30") +
+    ggplot2::geom_line(linewidth = 0.8) +
+    ggplot2::geom_point(size = 1.6) +
+    ggplot2::scale_y_log10() +
+    ggplot2::scale_colour_manual(values = plot_palette[c(3, 2, 4)]) +
+    ggplot2::labs(title = "Eigenvalue spectrum of the correlation matrix",
+                  x = "Rank", y = "Eigenvalue (log scale)", colour = NULL) +
+    plot_theme()
 }

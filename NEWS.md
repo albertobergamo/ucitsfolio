@@ -5,6 +5,9 @@
 * V2-M2: new `efficient_frontier()`; `plot_frontier()` now takes one or a
   named list of `efficient_frontier` objects, annualises, labels the
   min-variance and max-Sharpe points and uses ggrepel (Suggests) when present.
+* V2-M3: new `plot_allocation()`, `plot_performance()`, `plot_correlation()`,
+  `plot_compliance()` and `plot_spectrum()`; `plot_theme()` gains left-aligned
+  plot titles, light grey major grid lines and bold facet strips.
 
 # ucitsport 0.1.0
 
@@ -99,3 +102,8 @@
   are dropped so each exact point appears once; `n_points` must be >= 2.
 * V2-M2: grid points adding no return (gain <= 1e-10, e.g. where the frontier
   saturates against the bounds) are dropped as part of the efficient-branch filter.
+* V2-M3: in `plot_allocation(ucits=)` issuers are "above" when total > `single`
+  (strict) and the subtitle uses `ucits@aggregate` as the limit; with ucits,
+  `min_weight` applies to issuer totals. `plot_compliance()` appends " #k" to
+  repeated constraint classes so each gets its own row. `plot_spectrum()`
+  always uses all three `cov_estimate()` methods.

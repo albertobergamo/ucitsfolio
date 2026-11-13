@@ -13,6 +13,7 @@ reference:
   - title: Backtest
     contents: [backtest, "BacktestResult-class", var_historical, cvar_historical]
   - title: Plots
-    contents: [plot_frontier, plot_weights, plot_drawdown]
+    contents: [plot_frontier, plot_weights, plot_drawdown, plot_allocation, plot_performance,
+               plot_correlation, plot_compliance, plot_spectrum]
   - title: Data
     contents: [sim_returns, sim_assets]

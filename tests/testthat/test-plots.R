@@ -47,6 +47,37 @@ test_that("plot_frontier returns a ggplot for one or several frontiers", {
   expect_error(plot_frontier(f1, periods_per_year = 0), "periods_per_year")
 })
 
+test_that("V2-M3 plots return ggplots that build", {
+  skip_if_not_installed("ggplot2")
+  res <- ew_result()
+  ok <- function(p) {
+    expect_s3_class(p, "ggplot")
+    expect_no_error(ggplot2::ggplot_build(p))
+  }
+  w <- rep(1 / 32, 32)
+  ok(plot_allocation(w, unname(sim_assets)))
+  ok(plot_allocation(setNames(c(0.6, 0.4, 0), c("a", "b", "c"))))
+  p <- plot_allocation(w, unname(sim_assets), ucits = Ucits51040())
+  ok(p)
+  expect_equal(nrow(ggplot2::layer_data(p, 1)), 24)  # one bar per issuer
+  expect_match(p$labels$subtitle, "Issuers above 5%")
+  expect_error(plot_allocation(w, ucits = Ucits51040()), "assets")
+  ok(plot_performance(res))
+  ok(plot_performance(list(a = res, b = res), log_scale = TRUE))
+  ok(plot_correlation(stats::cov(sim_returns[, 1:10])))
+  ok(plot_correlation(stats::cor(sim_returns), show_values = FALSE))
+  expect_error(plot_correlation(matrix(1, 2, 3)), "square")
+  st <- Strategy("c", function(r, a) rep(1 / ncol(r), ncol(r)),
+                 constraints = list(LongOnly(), BoxConstraint(0, 0.05)),
+                 rebalance_every = 13)
+  rc <- backtest(sim_returns[, 1:12], st, window = 52)
+  ok(plot_compliance(rc))
+  expect_match(plot_compliance(rc)$labels$subtitle, "Breached")
+  expect_error(plot_compliance(res), "compliance")
+  ok(plot_spectrum(sim_returns[, 1:20]))
+  ok(plot_spectrum(sim_returns[1:15, 1:20]))  # T < N
+})
+
 test_that("plots give an informative error without ggplot2", {
   local_mocked_bindings(requireNamespace = function(...) FALSE, .package = "base")
   expect_error(plot_drawdown(ew_result()), "ggplot2")
