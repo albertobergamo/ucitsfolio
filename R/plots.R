@@ -415,16 +415,18 @@ plot_compliance <- function(x) {
   n_class <- tapply(occ, dr$constraint, max)
   dr$label <- ifelse(n_class[dr$constraint] > 1, paste0(dr$constraint, " #", occ),
                      dr$constraint)
-  dr$x <- xs[dr$step]
+  dr$x <- dr$step  # tiles on the period index: no gaps for uneven dates
   dr$status <- factor(ifelse(dr$satisfied, "Compliant", "Breach"),
                       levels = c("Compliant", "Breach"))
   dr$label <- factor(dr$label, levels = rev(unique(dr$label)))
-  rb <- data.frame(x = xs[unique(cl$step[cl$stage == "rebalance"])])
-  tile_w <- if (length(xs) > 1) stats::median(diff(as.numeric(xs))) else 1
+  rb <- data.frame(x = unique(cl$step[cl$stage == "rebalance"]))
+  brk <- unique(round(pretty(range(dr$step), n = 6)))
+  brk <- brk[brk >= 1 & brk <= length(xs)]
   ggplot2::ggplot(dr, ggplot2::aes(x = .data$x, y = .data$label, fill = .data$status)) +
-    ggplot2::geom_tile(width = tile_w) +
+    ggplot2::geom_tile() +
     ggplot2::geom_rug(data = rb, ggplot2::aes(x = .data$x), sides = "b",
                       inherit.aes = FALSE, colour = "grey30") +
+    ggplot2::scale_x_continuous(breaks = brk, labels = as.character(xs[brk])) +
     ggplot2::scale_fill_manual(values = c(Compliant = plot_palette[4],
                                           Breach = plot_palette[2]), drop = FALSE) +
     ggplot2::labs(title = "Constraint compliance after drift", subtitle = subtitle,

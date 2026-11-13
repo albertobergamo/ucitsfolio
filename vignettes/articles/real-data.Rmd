@@ -4,7 +4,21 @@ title: "UCITS 5/10/40 on real data"
 
 
 
+The package implements the UCITS 5/10/40 rule at the level of the issuer: at
+most 10% of the portfolio may be held in a single issuer, and the issuers
+whose weight is above 5% may not add up to more than 40%. Assets of the same
+issuer are added together before the rule is checked.
+
+This article compares a long-only box constraint with the rule on a universe
+of US large caps: it traces constrained efficient frontiers, runs rolling
+out-of-sample backtests of several strategies and covariance estimators, and
+studies how often the weights breach the rule after price drift. The
+[Summary of findings](#summary-of-findings) collects the main numbers.
+
 ## 1. Data
+
+<details>
+<summary>Data preparation code</summary>
 
 
 ``` r
@@ -54,45 +68,24 @@ assets <- lapply(seq_len(n_assets), function(i)
   Asset(universe$ticker[i], "equity", universe$issuer[i]))
 ```
 
+</details>
+
 The universe has 32 tickers from 31
 issuers (GOOGL and GOOG share the issuer Alphabet).
 
 
 
-|ticker |issuer   |sector                 |
-|:------|:--------|:----------------------|
-|AAPL   |AAPL     |Technology             |
-|MSFT   |MSFT     |Technology             |
-|NVDA   |NVDA     |Technology             |
-|GOOGL  |Alphabet |Communication Services |
-|GOOG   |Alphabet |Communication Services |
-|AVGO   |AVGO     |Technology             |
-|ORCL   |ORCL     |Technology             |
-|CSCO   |CSCO     |Technology             |
-|AMZN   |AMZN     |Consumer Discretionary |
-|HD     |HD       |Consumer Discretionary |
-|MCD    |MCD      |Consumer Discretionary |
-|DIS    |DIS      |Communication Services |
-|PG     |PG       |Consumer Staples       |
-|KO     |KO       |Consumer Staples       |
-|PEP    |PEP      |Consumer Staples       |
-|WMT    |WMT      |Consumer Staples       |
-|COST   |COST     |Consumer Staples       |
-|JNJ    |JNJ      |Health Care            |
-|UNH    |UNH      |Health Care            |
-|MRK    |MRK      |Health Care            |
-|PFE    |PFE      |Health Care            |
-|ABT    |ABT      |Health Care            |
-|JPM    |JPM      |Financials             |
-|BAC    |BAC      |Financials             |
-|V      |V        |Financials             |
-|MA     |MA       |Financials             |
-|XOM    |XOM      |Energy                 |
-|CVX    |CVX      |Energy                 |
-|CAT    |CAT      |Industrials            |
-|HON    |HON      |Industrials            |
-|UNP    |UNP      |Industrials            |
-|NEE    |NEE      |Utilities              |
+|Sector                 |Tickers                            |
+|:----------------------|:----------------------------------|
+|Technology             |AAPL, MSFT, NVDA, AVGO, ORCL, CSCO |
+|Communication Services |GOOGL, GOOG, DIS                   |
+|Consumer Discretionary |AMZN, HD, MCD                      |
+|Consumer Staples       |PG, KO, PEP, WMT, COST             |
+|Health Care            |JNJ, UNH, MRK, PFE, ABT            |
+|Financials             |JPM, BAC, V, MA                    |
+|Energy                 |XOM, CVX                           |
+|Industrials            |CAT, HON, UNP                      |
+|Utilities              |NEE                                |
 
 
 
@@ -126,10 +119,24 @@ plot_spectrum(returns)
 </div>
 
 
+``` r
+plot_spectrum(tail(returns, 104))
+```
+
+<div class="figure">
+<img src="figures/real-data-spectrum-window-1.png" alt="Line chart of correlation-matrix eigenvalues by rank on a log scale for three estimators on the last 104 weeks, with the Marchenko-Pastur upper edge as a dashed line."  />
+<p class="caption">Eigenvalue spectrum of the correlation matrix, last 104 weeks</p>
+</div>
+
+
 
 The largest eigenvalue of the sample correlation matrix is 12.61
 and 3 eigenvalues lie above the Marchenko-Pastur upper
 edge of 1.53.
+In the full sample N/T = 0.056 and the edge is
+1.53; in the last 104 weeks N/T = 0.308
+and the edge is 2.42. The backtest in
+section 5 estimates the covariance on 104-week windows.
 
 ## 3. The cost of the rule (in-sample, illustration only)
 
@@ -246,21 +253,32 @@ strategies <- list(
 res <- lapply(strategies, backtest, returns = returns, assets = assets,
               window = 104, cost_bps = 10)
 names(res) <- vapply(strategies, function(s) s@name, "")
+# Long-only comparison strategies (kept out of the plots and main tables)
+lo <- list(
+  strat("Min variance long-only (sample)", "min_variance", "sample", list(LongOnly())),
+  strat("Min variance long-only (Ledoit-Wolf)", "min_variance", "ledoit_wolf", list(LongOnly())),
+  strat("Min variance long-only (RMT clip)", "min_variance", "rmt_clip", list(LongOnly())))
+res_lo <- lapply(lo, backtest, returns = returns, assets = assets,
+                 window = 104, cost_bps = 10)
+names(res_lo) <- vapply(lo, function(s) s@name, "")
 n_reb <- ceiling(length(res[[1]]@returns) / 13)
-fb <- vapply(names(res)[-1], function(k) fallbacks[[k]], integer(1))
+fb <- vapply(c(names(res)[-1], names(res_lo)), function(k) fallbacks[[k]], integer(1))
 knitr::kable(data.frame(Strategy = names(fb), Fallbacks = unname(fb),
                         Rebalances = n_reb), row.names = FALSE)
 ```
 
 
 
-|Strategy                         | Fallbacks| Rebalances|
-|:--------------------------------|---------:|----------:|
-|Min variance UCITS (sample)      |         0|         37|
-|Min variance UCITS (Ledoit-Wolf) |         0|         37|
-|Min variance UCITS (RMT clip)    |         0|         37|
-|Max Sharpe UCITS (Ledoit-Wolf)   |         0|         37|
-|Max Sharpe Box 25% (Ledoit-Wolf) |         0|         37|
+|Strategy                             | Fallbacks| Rebalances|
+|:------------------------------------|---------:|----------:|
+|Min variance UCITS (sample)          |         0|         37|
+|Min variance UCITS (Ledoit-Wolf)     |         0|         37|
+|Min variance UCITS (RMT clip)        |         0|         37|
+|Max Sharpe UCITS (Ledoit-Wolf)       |         0|         37|
+|Max Sharpe Box 25% (Ledoit-Wolf)     |         0|         37|
+|Min variance long-only (sample)      |         0|         37|
+|Min variance long-only (Ledoit-Wolf) |         0|         37|
+|Min variance long-only (RMT clip)    |         0|         37|
 
 
 
@@ -332,7 +350,45 @@ the highest among the optimised strategies is 1.10
 the Sharpe ratio ranges from 0.89 to
 0.92.
 In this sample no optimised strategy has a higher Sharpe ratio than Equal weight, which is consistent with DeMiguel, Garlappi and Uppal (2009).
-The small spread across the three minimum-variance estimators, which share the same weight constraints, is consistent with Jagannathan and Ma (2003), who show that imposing weight constraints can reduce the effect of estimation error on minimum-variance portfolios.
+
+
+``` r
+sm_lo <- t(vapply(res_lo, summary, numeric(10), periods_per_year = 52))
+rng <- function(m, col) diff(range(m[, col]))
+rg <- data.frame(
+  Constraints = c("UCITS 5/10/40", "Long-only"),
+  `Sharpe range` = c(rng(sm[2:4, , drop = FALSE], "sharpe"), rng(sm_lo, "sharpe")),
+  `Ann. vol range (pp)` = 100 * c(rng(sm[2:4, , drop = FALSE], "ann_vol"), rng(sm_lo, "ann_vol")),
+  check.names = FALSE)
+knitr::kable(rg, digits = 2, row.names = FALSE)
+```
+
+
+
+|Constraints   | Sharpe range| Ann. vol range (pp)|
+|:-------------|------------:|-------------------:|
+|UCITS 5/10/40 |         0.04|                0.16|
+|Long-only     |         0.07|                0.46|
+
+
+
+``` r
+jm <- rg[2, 2] > rg[1, 2] && rg[2, 3] > rg[1, 3]
+```
+
+The table gives the range (maximum minus minimum) across the sample,
+Ledoit-Wolf and RMT-clipped covariance estimators of the minimum-variance
+strategies, with and without the UCITS rule.
+Both ranges are larger without the rule, which is consistent with Jagannathan and Ma (2003), who show that imposing weight constraints can reduce the effect of estimation error on minimum-variance portfolios.
+
+
+
+The Sharpe ratio of the 25% box minus that of the UCITS rule is
+0.13 in-sample (section 3) and
+-0.01 out-of-sample (maximum Sharpe, Ledoit-Wolf).
+The in-sample ratios use arithmetic mean returns annualised by multiplying by
+52, whereas `summary()` annualises returns geometrically, so the two Sharpe
+ratios are computed on different return conventions.
 
 Costs are included in all figures above (10 bps per unit of turnover).
 Turnover includes the first trade from cash.
@@ -341,8 +397,9 @@ Turnover includes the first trade from cash.
 
 At every rebalance the target weights satisfy the constraints (the compliance
 log has no breach at stage "rebalance"). Breaches arise from price drift
-between rebalances: they are measured on the weights after one week of drift,
-with no safety buffer. The optimum lies on the limits, so any drift away from
+between rebalances: the check runs at the end of every week on the weights as
+they have drifted since the last rebalance (up to 13 weeks), with no safety
+buffer. The optimum lies on the limits, so any drift away from
 them is recorded as a breach.
 
 A simple remedy is to optimise against tightened limits. For a buffer `b` the
@@ -422,7 +479,22 @@ Sharpe ratio is 1.10 and
 Sharpe ratio across buffers are small and are not tested for statistical
 significance.
 
-## 7. Limitations
+## 7. Summary of findings
+
+
+
+- In-sample, the maximum Sharpe ratio is 1.61
+  under the 25% box and 1.48 under the UCITS rule (section 3).
+- Out-of-sample, Equal weight has a Sharpe ratio of 1.23;
+  the best optimised strategy is Max Sharpe UCITS (Ledoit-Wolf) with 1.10 (section 5).
+- The range of the Sharpe ratio across the three covariance estimators is
+  0.04 with the UCITS rule and 0.07 long-only
+  (volatility: 0.16 and 0.46 percentage points).
+- Max Sharpe with the UCITS rule breaches it after drift in 100.0%
+  of periods at a buffer of 0% (Sharpe 1.10) and in
+  1.3% at 20% (Sharpe 1.08).
+
+## 8. Limitations
 
 - The universe is chosen with hindsight: it consists of today's large caps.
 - Section 3 is in-sample and is an illustration of the constraint sets only.

@@ -9,7 +9,7 @@ Constrained portfolio construction in R with the UCITS 5/10/40 issuer diversific
 [![Lifecycle: experimental](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](https://lifecycle.r-lib.org/articles/stages.html#experimental)
 <!-- badges: end -->
 
-![Constrained efficient frontiers under a 25% box and under the UCITS 5/10/40 rule, with minimum-variance and maximum-Sharpe points](man/figures/frontier.png)
+![Constrained efficient frontiers](man/figures/frontier.png)
 
 *In-sample illustration on 32 US large caps; see the [real-data article](https://albertobergamo.github.io/ucitsfolio/articles/real-data.html).*
 
@@ -25,14 +25,14 @@ Constrained portfolio construction in R with the UCITS 5/10/40 issuer diversific
 
 The article backtests a maximum-Sharpe strategy (Ledoit-Wolf covariance) on 32 US large caps. The optimiser uses limits tightened by a buffer; compliance is always checked at the legal limits.
 
-| Buffer | Share of periods | Sharpe | Mean annual turnover |
-|:-------|-----------------:|-------:|---------------------:|
+| Buffer | Periods with a breach | Sharpe | Mean annual turnover |
+|:-------|----------------------:|-------:|---------------------:|
 | 0%     | 100.0%           | 1.10   | 220%                 |
 | 5%     | 89.8%            | 1.16   | 218%                 |
 | 10%    | 52.6%            | 1.15   | 210%                 |
 | 20%    | 1.3%             | 1.08   | 200%                 |
 
-"Share of periods" is the share of periods with a constraint breach after price drift. Full details are in the [article](https://albertobergamo.github.io/ucitsfolio/articles/real-data.html).
+Breaches are counted after price drift. Full details are in the [article](https://albertobergamo.github.io/ucitsfolio/articles/real-data.html).
 
 ## Installation
 
@@ -63,5 +63,7 @@ See `vignette("ucitsfolio")` for a full walk-through on simulated data.
 - Only the 5/10/40 rule of Article 52 of the UCITS Directive is modelled.
 - The UCITS optimiser is a heuristic: it returns compliant weights, which are not guaranteed to be globally optimal.
 - This is research and teaching code, not investment advice.
+
+The same rule is the constraint set of my MSc thesis on UCITS-constrained reinforcement learning for portfolio rebalancing (Ca' Foscari University of Venice, 2026).
 
 The package grew out of a course project for "R Coding and Finance Analytics" at Ca' Foscari University of Venice.
