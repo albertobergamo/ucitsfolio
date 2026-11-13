@@ -5,3 +5,4 @@ legacy/
 .Rhistory
 .RData
 docs/
+data-raw/cache/

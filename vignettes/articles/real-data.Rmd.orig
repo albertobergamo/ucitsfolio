@@ -1,0 +1,265 @@
+---
+title: "UCITS 5/10/40 on real data"
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", message = FALSE,
+                      warning = FALSE)
+if (!"package:ucitsport" %in% search()) library(ucitsport)
+pct <- function(v, d = 1) sprintf(paste0("%.", d, "f%%"), 100 * v)
+```
+
+## 1. Data
+
+```{r data}
+universe <- data.frame(
+  ticker = c("AAPL", "MSFT", "NVDA", "GOOGL", "GOOG", "AVGO", "ORCL", "CSCO",
+             "AMZN", "HD", "MCD", "DIS", "PG", "KO", "PEP", "WMT", "COST",
+             "JNJ", "UNH", "MRK", "PFE", "ABT", "JPM", "BAC", "V", "MA",
+             "XOM", "CVX", "CAT", "HON", "UNP", "NEE"),
+  sector = c(rep("Technology", 8), "Consumer Discretionary",
+             "Consumer Discretionary", "Consumer Discretionary",
+             "Communication Services", rep("Consumer Staples", 5),
+             rep("Health Care", 5), rep("Financials", 4), "Energy", "Energy",
+             "Industrials", "Industrials", "Industrials", "Utilities"),
+  stringsAsFactors = FALSE)
+universe$sector[universe$ticker %in% c("GOOGL", "GOOG")] <- "Communication Services"
+universe$issuer <- ifelse(universe$ticker %in% c("GOOGL", "GOOG"), "Alphabet",
+                          universe$ticker)
+universe <- universe[, c("ticker", "issuer", "sector")]
+
+cache <- "../../data-raw/cache/prices.rds"
+if (file.exists(cache)) {
+  prices <- readRDS(cache)
+} else {
+  dir.create(dirname(cache), recursive = TRUE, showWarnings = FALSE)
+  prices <- tidyquant::tq_get(universe$ticker, get = "stock.prices",
+                              from = "2015-01-01", to = "2025-12-31")
+  saveRDS(prices, cache)
+}
+stopifnot(all(universe$ticker %in% prices$symbol))
+
+# Weekly simple returns from adjusted prices: last trading day of each ISO week
+prices <- prices[prices$symbol %in% universe$ticker, ]
+prices$week <- format(prices$date, "%G-%V")
+last <- prices[order(prices$symbol, prices$date), ]
+last <- last[!duplicated(last[c("symbol", "week")], fromLast = TRUE), ]
+px <- tapply(last$adjusted, list(last$week, last$symbol), c)[, universe$ticker]
+wk_date <- tapply(as.character(last$date), last$week, max)
+px <- px[order(rownames(px)), ]
+returns <- px[-1, ] / px[-nrow(px), ] - 1
+rownames(returns) <- wk_date[rownames(px)][-1]
+returns <- returns[stats::complete.cases(returns), ]
+returns <- returns[order(rownames(returns)), ]
+returns <- matrix(as.numeric(returns), nrow(returns), ncol(returns),
+                  dimnames = list(rownames(returns), universe$ticker))
+n_obs <- nrow(returns); n_assets <- ncol(returns)
+assets <- lapply(seq_len(n_assets), function(i)
+  Asset(universe$ticker[i], "equity", universe$issuer[i]))
+```
+
+The universe has `r n_assets` tickers from `r length(unique(universe$issuer))`
+issuers (GOOGL and GOOG share the issuer Alphabet).
+
+```{r universe-table, echo = FALSE}
+knitr::kable(universe, row.names = FALSE)
+```
+
+The sample runs from `r rownames(returns)[1]` to `r rownames(returns)[n_obs]`:
+T = `r n_obs` weekly simple returns on N = `r n_assets` assets. Prices are
+downloaded from Yahoo Finance when the article is precompiled and are not
+redistributed with the package; only the figures and tables derived from them
+are committed.
+
+## 2. Correlation structure
+
+```{r correlation}
+sigma_lw <- cov_estimate(returns, "ledoit_wolf")
+plot_correlation(sigma_lw)
+```
+
+```{r spectrum}
+plot_spectrum(returns)
+```
+
+```{r spectrum-numbers, include = FALSE}
+ev <- eigen(stats::cor(returns), symmetric = TRUE, only.values = TRUE)$values
+mp_edge <- (1 + sqrt(n_assets / n_obs))^2
+```
+
+The largest eigenvalue of the sample correlation matrix is `r round(ev[1], 2)`
+and `r sum(ev > mp_edge)` eigenvalues lie above the Marchenko-Pastur upper
+edge of `r round(mp_edge, 2)`.
+
+## 3. The cost of the rule (in-sample, illustration only)
+
+Expected returns are the full-sample means, so the results below are
+in-sample and are shown only to compare the two constraint sets.
+
+```{r frontier}
+mu <- colMeans(returns)
+cons_a <- list(LongOnly(), BoxConstraint(0, 0.25))
+cons_b <- list(LongOnly(), Ucits51040())
+fr_a <- efficient_frontier(mu, sigma_lw, cons_a, assets, rf = 0, n_points = 25)
+fr_b <- efficient_frontier(mu, sigma_lw, cons_b, assets, rf = 0, n_points = 25)
+p_frontier <- plot_frontier(list("Box 25%" = fr_a, "UCITS 5/10/40" = fr_b),
+                            periods_per_year = 52)
+p_frontier
+```
+
+```{r frontier-table}
+pick <- function(fr, kind, name) {
+  r <- fr[fr$kind == kind, ]
+  data.frame(Constraints = name,
+             Point = c(min_variance = "Min variance", max_sharpe = "Max Sharpe")[[kind]],
+             `Return` = pct(r$ret * 52), Volatility = pct(r$vol * sqrt(52)),
+             Sharpe = round(r$ret * 52 / (r$vol * sqrt(52)), 2),
+             check.names = FALSE)
+}
+tab_fr <- rbind(pick(fr_a, "min_variance", "Box 25%"),
+                pick(fr_a, "max_sharpe", "Box 25%"),
+                pick(fr_b, "min_variance", "UCITS 5/10/40"),
+                pick(fr_b, "max_sharpe", "UCITS 5/10/40"))
+knitr::kable(tab_fr, row.names = FALSE, align = "llrrr")
+```
+
+```{r frontier-numbers, include = FALSE}
+ms_a <- fr_a[fr_a$kind == "max_sharpe", ]; ms_b <- fr_b[fr_b$kind == "max_sharpe", ]
+```
+
+The in-sample maximum Sharpe ratio (annualised, rf = 0) is
+`r round(ms_a$ret * 52 / (ms_a$vol * sqrt(52)), 2)` under the 25% box and
+`r round(ms_b$ret * 52 / (ms_b$vol * sqrt(52)), 2)` under the UCITS rule.
+
+## 4. Max-Sharpe allocation under UCITS
+
+```{r allocation}
+w_ms <- optimise_weights(mu, sigma_lw, cons_b, objective = "max_sharpe",
+                         rf = 0, assets = assets)
+plot_allocation(w_ms, assets, ucits = Ucits51040())
+```
+
+The allocation holds `r sum(w_ms >= 1e-4)` positions (weight of at least
+0.01%) across `r length(unique(universe$issuer[w_ms >= 1e-4]))` issuers.
+
+## 5. Out-of-sample backtest
+
+Rolling window of 104 weeks, rebalancing every 13 weeks, proportional costs
+of 10 bps per unit of turnover. Each optimiser falls back to minimum variance
+with the same constraints if the requested optimisation fails; the fallbacks
+are counted.
+
+```{r backtest}
+fallbacks <- new.env()
+make_opt <- function(key, objective, method, constraints) {
+  fallbacks[[key]] <- 0L
+  function(r, a) {
+    sg <- cov_estimate(r, method)
+    tryCatch(
+      optimise_weights(colMeans(r), sg, constraints, objective = objective,
+                       rf = 0, assets = a),
+      error = function(e) {
+        fallbacks[[key]] <- fallbacks[[key]] + 1L
+        optimise_weights(colMeans(r), sg, constraints,
+                         objective = "min_variance", assets = a)
+      })
+  }
+}
+strat <- function(name, objective, method, constraints)
+  Strategy(name, make_opt(name, objective, method, constraints), constraints,
+           rebalance_every = 13)
+ucits <- list(LongOnly(), Ucits51040())
+strategies <- list(
+  Strategy("Equal weight", function(r, a) rep(1 / ncol(r), ncol(r)),
+           rebalance_every = 13),
+  strat("Min variance UCITS (sample)", "min_variance", "sample", ucits),
+  strat("Min variance UCITS (Ledoit-Wolf)", "min_variance", "ledoit_wolf", ucits),
+  strat("Min variance UCITS (RMT clip)", "min_variance", "rmt_clip", ucits),
+  strat("Max Sharpe UCITS (Ledoit-Wolf)", "max_sharpe", "ledoit_wolf", ucits),
+  strat("Max Sharpe Box 25% (Ledoit-Wolf)", "max_sharpe", "ledoit_wolf", cons_a))
+res <- lapply(strategies, backtest, returns = returns, assets = assets,
+              window = 104, cost_bps = 10)
+names(res) <- vapply(strategies, function(s) s@name, "")
+n_reb <- ceiling(length(res[[1]]@returns) / 13)
+fb <- vapply(names(res)[-1], function(k) fallbacks[[k]], integer(1))
+knitr::kable(data.frame(Strategy = names(fb), Fallbacks = unname(fb),
+                        Rebalances = n_reb), row.names = FALSE)
+```
+
+The out-of-sample period covers `r length(res[[1]]@returns)` weeks
+(`r res[[1]]@index[1]` to `r tail(res[[1]]@index, 1)`).
+
+```{r perf-minvar}
+plot_performance(res[c(1, 2, 3, 4)])
+```
+
+```{r perf-maxsharpe}
+plot_performance(res[c(1, 5, 6)])
+```
+
+```{r drawdown}
+plot_drawdown(res)
+```
+
+```{r summary-table}
+sm <- t(vapply(res, summary, numeric(10), periods_per_year = 52))
+tab <- data.frame(
+  Strategy = rownames(sm),
+  `Ann. return` = pct(sm[, "ann_return"]), `Ann. vol` = pct(sm[, "ann_vol"]),
+  Sharpe = round(sm[, "sharpe"], 2), `Max drawdown` = pct(sm[, "max_drawdown"]),
+  `CVaR 95% (weekly)` = pct(sm[, "cvar_95"]),
+  `Mean annual turnover` = pct(sm[, "mean_turnover"] * 52, 0),
+  check.names = FALSE)
+knitr::kable(tab, row.names = FALSE, align = "lrrrrrr")
+```
+
+Costs are included in all figures above (10 bps per unit of turnover).
+Turnover includes the first trade from cash.
+
+## 6. Compliance
+
+```{r compliance}
+plot_compliance(res[["Max Sharpe UCITS (Ledoit-Wolf)"]])
+```
+
+```{r weights}
+plot_weights(res[["Max Sharpe UCITS (Ledoit-Wolf)"]])
+```
+
+```{r breaches}
+ucits_names <- names(res)[2:5]
+n_breach <- vapply(res[ucits_names], function(r) {
+  cl <- r@compliance
+  length(unique(cl$step[cl$stage == "drift" & !cl$satisfied]))
+}, integer(1))
+knitr::kable(data.frame(Strategy = ucits_names,
+                        `Periods with a breach after drift` = unname(n_breach),
+                        Periods = length(res[[1]]@returns),
+                        check.names = FALSE), row.names = FALSE)
+```
+
+```{r binding, include = FALSE}
+w1 <- res[["Max Sharpe UCITS (Ledoit-Wolf)"]]@weights[1, ]
+ex1 <- tapply(w1, universe$issuer, sum)
+n_at_max <- sum(abs(ex1 - 0.10) < 1e-6)
+agg1 <- sum(ex1[ex1 > 0.05 + 1e-8])
+```
+
+At rebalance the optimiser output is checked against the constraints and
+satisfies them in all cases (the compliance log has no breach at stage
+"rebalance"). Breaches are measured on the weights after one week of price
+drift, with no safety buffer. The optimum lies on the limits: in the first
+Max Sharpe UCITS portfolio, `r n_at_max` issuers sit at the `r pct(0.10, 0)`
+maximum and the issuers above `r pct(0.05, 0)` sum to `r pct(agg1)` against a
+limit of `r pct(0.40, 0)`, so any drift away from these values is recorded as
+a breach. The table counts every such period.
+
+## 7. Limitations
+
+- The universe is chosen with hindsight: it consists of today's large caps.
+- Section 3 is in-sample and is an illustration of the constraint sets only.
+- Only the 5/10/40 rule of Article 52 of the UCITS Directive is modelled.
+- The UCITS optimiser is a heuristic: it returns compliant weights, which are
+  not guaranteed to be globally optimal.
+- The risk-free rate is set to zero.
+- Transaction costs are flat and proportional to turnover.

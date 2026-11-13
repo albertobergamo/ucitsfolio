@@ -1,6 +1,13 @@
 url: ~
 template:
   bootstrap: 5
+navbar:
+  structure:
+    left: [intro, reference, articles, news]
+articles:
+  - title: Articles
+    navbar: Articles
+    contents: ["`articles/real-data`"]
 reference:
   - title: Classes
     contents: [Asset, Portfolio, Strategy, "Asset-class", "Portfolio-class", "Strategy-class"]

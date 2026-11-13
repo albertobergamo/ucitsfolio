@@ -8,6 +8,10 @@
 * V2-M3: new `plot_allocation()`, `plot_performance()`, `plot_correlation()`,
   `plot_compliance()` and `plot_spectrum()`; `plot_theme()` gains left-aligned
   plot titles, light grey major grid lines and bold facet strips.
+* V2-M4: precompiled pkgdown article "UCITS 5/10/40 on real data"
+  (`vignettes/articles/`, regenerated with `vignettes/articles/precompile.R`).
+  Not part of the built package; prices are cached in `data-raw/cache/` and
+  never committed.
 
 # ucitsport 0.1.0
 
@@ -107,3 +111,7 @@
   `min_weight` applies to issuer totals. `plot_compliance()` appends " #k" to
   repeated constraint classes so each gets its own row. `plot_spectrum()`
   always uses all three `cov_estimate()` methods.
+* V2-M4: weekly returns are simple returns of adjusted prices at the last
+  trading day of each ISO week (no quantmod). The UCITS optima sit exactly on
+  the 10% and 40% limits, so the post-drift check in `backtest()` flags a
+  breach in every period; reported as is in the article, `R/` not changed.
