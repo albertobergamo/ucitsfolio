@@ -19,9 +19,9 @@ portfolio_report(
 \item{...}{Further template parameters: \code{issuers} (named character vector
 ticker -> issuer; default each ticker its own issuer), \code{from}, \code{to},
 \code{period} (\code{"weekly"}, \code{"monthly"}, \code{"daily"}), \code{rule} (\code{"ucits"},
-\code{"box"}, \code{"long_only"}), \code{max_weight} (box only), \code{buffer} (UCITS limits
-are multiplied by \code{1 - buffer} in the optimiser; the compliance log keeps
-the legal limits), \code{objective} (\code{"max_sharpe"}, \code{"min_variance"}),
+\code{"box"}, \code{"long_only"}), \code{max_weight} (box only), \code{buffer} (for \code{"ucits"}
+all limits, for \code{"box"} \code{max_weight}, are multiplied by \code{1 - buffer} in
+the optimiser; the compliance log keeps the legal limits), \code{title}, \code{objective} (\code{"max_sharpe"}, \code{"min_variance"}),
 \code{covariance} (\code{"ledoit_wolf"}, \code{"sample"}, \code{"rmt_clip"}), \code{window},
 \code{rebalance_every} and \code{cost_bps}.}
 

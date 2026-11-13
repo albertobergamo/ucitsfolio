@@ -150,3 +150,7 @@
   for `rule = "ucits"` uses the buffered limits; the Equal weight benchmark in
   the report is also logged against the legal limits. The template calls the
   internal `ucitsfolio:::check_ucits_feasible()`.
+* V2-M6b: `buffer` in `portfolio_report()` also tightens `max_weight` for
+  `rule = "box"`. The report template uses the flatly theme with folded code
+  and a `title` parameter. `plot_compliance()` labels dated axes by year;
+  `plot_spectrum()` uses integer rank breaks and plain-number eigenvalue labels.

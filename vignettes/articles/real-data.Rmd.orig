@@ -100,13 +100,13 @@ ev <- eigen(stats::cor(returns), symmetric = TRUE, only.values = TRUE)$values
 mp_edge <- (1 + sqrt(n_assets / n_obs))^2
 ```
 
-The largest eigenvalue of the sample correlation matrix is `r round(ev[1], 2)`
-and `r sum(ev > mp_edge)` eigenvalues lie above the Marchenko-Pastur upper
-edge of `r round(mp_edge, 2)`.
-In the full sample N/T = `r round(n_assets / n_obs, 3)` and the edge is
-`r round(mp_edge, 2)`; in the last 104 weeks N/T = `r round(n_assets / 104, 3)`
-and the edge is `r round((1 + sqrt(n_assets / 104))^2, 2)`. The backtest in
-section 5 estimates the covariance on 104-week windows.
+In the full sample N/T = `r round(n_assets / n_obs, 3)` and the
+Marchenko-Pastur upper edge is `r round(mp_edge, 2)`; the largest eigenvalue of
+the sample correlation matrix is `r round(ev[1], 2)` and `r sum(ev > mp_edge)`
+eigenvalues lie above the edge. In the last 104 weeks N/T =
+`r round(n_assets / 104, 3)` and the edge is
+`r round((1 + sqrt(n_assets / 104))^2, 2)`. The backtest in section 5
+estimates the covariance on 104-week windows.
 
 ## 3. The cost of the rule (in-sample, illustration only)
 
@@ -323,7 +323,8 @@ br <- function(r, stage) {
 n_drift <- vapply(res_b, br, integer(1), stage = "drift")
 n_reb_b <- vapply(res_b, br, integer(1), stage = "rebalance")
 fb_b <- vapply(names(res_b), function(k) fallbacks[[k]], integer(1))
-knitr::kable(data.frame(
+all_zero <- all(n_reb_b == 0) && all(fb_b == 0)
+tab_b <- data.frame(
   Buffer = pct(buffers, 0),
   `Breach periods after drift` = n_drift,
   `Share of periods` = pct(n_drift / n_per),
@@ -332,7 +333,14 @@ knitr::kable(data.frame(
   Sharpe = round(sb[, "sharpe"], 2),
   `Mean annual turnover` = pct(sb[, "mean_turnover"] * 52, 0),
   Fallbacks = unname(fb_b),
-  check.names = FALSE), row.names = FALSE, align = "lrrrrrrrr")
+  check.names = FALSE)
+if (all_zero) tab_b <- tab_b[, !names(tab_b) %in% c("Breaches at rebalance", "Fallbacks")]
+```
+
+`r if (all_zero) "The number of breaches at rebalance and the number of optimiser fallbacks are zero for every buffer."`
+
+```{r buffer-table, echo = FALSE}
+knitr::kable(tab_b, row.names = FALSE, align = c("l", rep("r", ncol(tab_b) - 1)))
 ```
 
 ```{r compliance-b0, fig.cap = "Compliance after drift, Max Sharpe UCITS, buffer 0%", fig.alt = "Tiles by period for each constraint, coloured compliant or breach, with a rug marking rebalance dates; buffer 0%."}

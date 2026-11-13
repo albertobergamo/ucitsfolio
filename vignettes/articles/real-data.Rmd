@@ -118,13 +118,13 @@ plot_spectrum(tail(returns, 104))
 
 
 
-The largest eigenvalue of the sample correlation matrix is 12.61
-and 3 eigenvalues lie above the Marchenko-Pastur upper
-edge of 1.53.
-In the full sample N/T = 0.056 and the edge is
-1.53; in the last 104 weeks N/T = 0.308
-and the edge is 2.42. The backtest in
-section 5 estimates the covariance on 104-week windows.
+In the full sample N/T = 0.056 and the
+Marchenko-Pastur upper edge is 1.53; the largest eigenvalue of
+the sample correlation matrix is 12.61 and 3
+eigenvalues lie above the edge. In the last 104 weeks N/T =
+0.308 and the edge is
+2.42. The backtest in section 5
+estimates the covariance on 104-week windows.
 
 ## 3. The cost of the rule (in-sample, illustration only)
 
@@ -417,7 +417,8 @@ br <- function(r, stage) {
 n_drift <- vapply(res_b, br, integer(1), stage = "drift")
 n_reb_b <- vapply(res_b, br, integer(1), stage = "rebalance")
 fb_b <- vapply(names(res_b), function(k) fallbacks[[k]], integer(1))
-knitr::kable(data.frame(
+all_zero <- all(n_reb_b == 0) && all(fb_b == 0)
+tab_b <- data.frame(
   Buffer = pct(buffers, 0),
   `Breach periods after drift` = n_drift,
   `Share of periods` = pct(n_drift / n_per),
@@ -426,17 +427,20 @@ knitr::kable(data.frame(
   Sharpe = round(sb[, "sharpe"], 2),
   `Mean annual turnover` = pct(sb[, "mean_turnover"] * 52, 0),
   Fallbacks = unname(fb_b),
-  check.names = FALSE), row.names = FALSE, align = "lrrrrrrrr")
+  check.names = FALSE)
+if (all_zero) tab_b <- tab_b[, !names(tab_b) %in% c("Breaches at rebalance", "Fallbacks")]
 ```
 
+The number of breaches at rebalance and the number of optimiser fallbacks are zero for every buffer.
 
 
-|Buffer | Breach periods after drift| Share of periods| Breaches at rebalance| Ann. return| Ann. vol| Sharpe| Mean annual turnover| Fallbacks|
-|:------|--------------------------:|----------------:|---------------------:|-----------:|--------:|------:|--------------------:|---------:|
-|0%     |                        470|           100.0%|                     0|       18.1%|    16.4%|   1.10|                 220%|         0|
-|5%     |                        422|            89.8%|                     0|       19.1%|    16.4%|   1.16|                 218%|         0|
-|10%    |                        247|            52.6%|                     0|       18.6%|    16.2%|   1.15|                 210%|         0|
-|20%    |                          6|             1.3%|                     0|       17.6%|    16.2%|   1.08|                 200%|         0|
+
+|Buffer | Breach periods after drift| Share of periods| Ann. return| Ann. vol| Sharpe| Mean annual turnover|
+|:------|--------------------------:|----------------:|-----------:|--------:|------:|--------------------:|
+|0%     |                        470|           100.0%|       18.1%|    16.4%|   1.10|                 220%|
+|5%     |                        422|            89.8%|       19.1%|    16.4%|   1.16|                 218%|
+|10%    |                        247|            52.6%|       18.6%|    16.2%|   1.15|                 210%|
+|20%    |                          6|             1.3%|       17.6%|    16.2%|   1.08|                 200%|
 
 
 

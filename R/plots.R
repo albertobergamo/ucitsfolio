@@ -420,13 +420,19 @@ plot_compliance <- function(x) {
                       levels = c("Compliant", "Breach"))
   dr$label <- factor(dr$label, levels = rev(unique(dr$label)))
   rb <- data.frame(x = unique(cl$step[cl$stage == "rebalance"]))
-  brk <- unique(round(pretty(range(dr$step), n = 6)))
-  brk <- brk[brk >= 1 & brk <= length(xs)]
+  if (inherits(xs, "Date")) {  # one label per calendar year, at its first period
+    brk <- which(!duplicated(format(xs, "%Y")))
+    brk_lab <- format(xs[brk], "%Y")
+  } else {
+    brk <- unique(round(pretty(range(dr$step), n = 6)))
+    brk <- brk[brk >= 1 & brk <= length(xs)]
+    brk_lab <- as.character(xs[brk])
+  }
   ggplot2::ggplot(dr, ggplot2::aes(x = .data$x, y = .data$label, fill = .data$status)) +
     ggplot2::geom_tile() +
     ggplot2::geom_rug(data = rb, ggplot2::aes(x = .data$x), sides = "b",
                       inherit.aes = FALSE, colour = "grey30") +
-    ggplot2::scale_x_continuous(breaks = brk, labels = as.character(xs[brk])) +
+    ggplot2::scale_x_continuous(breaks = brk, labels = brk_lab) +
     ggplot2::scale_fill_manual(values = c(Compliant = plot_palette[4],
                                           Breach = plot_palette[2]), drop = FALSE) +
     ggplot2::labs(title = "Constraint compliance after drift", subtitle = subtitle,
@@ -470,7 +476,11 @@ plot_spectrum <- function(returns) {
                       size = 3, colour = "grey30") +
     ggplot2::geom_line(linewidth = 0.8) +
     ggplot2::geom_point(size = 1.6) +
-    ggplot2::scale_y_log10() +
+    ggplot2::scale_x_continuous(breaks = function(lim) {
+      b <- pretty(lim); unique(b[b == round(b) & b >= 1])
+    }) +
+    ggplot2::scale_y_log10(labels = function(v)
+      format(v, scientific = FALSE, trim = TRUE, drop0trailing = TRUE)) +
     ggplot2::scale_colour_manual(values = plot_palette[c(3, 2, 4)]) +
     ggplot2::labs(title = "Eigenvalue spectrum of the correlation matrix",
                   x = "Rank", y = "Eigenvalue (log scale)", colour = NULL) +

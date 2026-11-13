@@ -26,9 +26,9 @@ check_ucits_feasible <- function(n_issuers, single, max, aggregate) {
 #' @param ... Further template parameters: `issuers` (named character vector
 #'   ticker -> issuer; default each ticker its own issuer), `from`, `to`,
 #'   `period` (`"weekly"`, `"monthly"`, `"daily"`), `rule` (`"ucits"`,
-#'   `"box"`, `"long_only"`), `max_weight` (box only), `buffer` (UCITS limits
-#'   are multiplied by `1 - buffer` in the optimiser; the compliance log keeps
-#'   the legal limits), `objective` (`"max_sharpe"`, `"min_variance"`),
+#'   `"box"`, `"long_only"`), `max_weight` (box only), `buffer` (for `"ucits"`
+#'   all limits, for `"box"` `max_weight`, are multiplied by `1 - buffer` in
+#'   the optimiser; the compliance log keeps the legal limits), `title`, `objective` (`"max_sharpe"`, `"min_variance"`),
 #'   `covariance` (`"ledoit_wolf"`, `"sample"`, `"rmt_clip"`), `window`,
 #'   `rebalance_every` and `cost_bps`.
 #' @param output_file File name of the HTML report.

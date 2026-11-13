@@ -1,9 +1,13 @@
 ---
-title: "Portfolio report"
+title: "`r params$title`"
 output:
   html_document:
+    theme: flatly
     toc: true
+    toc_float: true
+    code_folding: hide
 params:
+  title: "Portfolio report"
   tickers: ~
   issuers: ~
   from: "2015-01-01"
@@ -33,6 +37,8 @@ ppy <- c(weekly = 52, monthly = 12, daily = 252)[[period]]
 buffer <- params$buffer
 if (!is.numeric(buffer) || buffer < 0 || buffer >= 1)
   stop("buffer must be a number in [0, 1)", call. = FALSE)
+obj_label <- c(max_sharpe = "Max Sharpe", min_variance = "Minimum variance")[[objective]]
+cov_label <- c(ledoit_wolf = "Ledoit-Wolf", sample = "Sample", rmt_clip = "RMT clip")[[covariance]]
 window <- params$window; reb <- params$rebalance_every; cost <- params$cost_bps
 ```
 
@@ -59,6 +65,7 @@ if (is.null(params$tickers)) {
 n_obs <- nrow(returns); n_assets <- ncol(returns)
 issuers_all <- vapply(assets, function(a) a@issuer, "")
 n_iss <- length(unique(issuers_all))
+box_opt <- params$max_weight * (1 - buffer)  # optimiser limit for rule = "box"
 if (window >= n_obs) stop("window (", window, ") must be smaller than the number of returns (", n_obs, ")", call. = FALSE)
 
 single <- 0.05 * (1 - buffer); mx <- 0.10 * (1 - buffer); agg <- 0.40 * (1 - buffer)
@@ -70,14 +77,22 @@ if (rule == "ucits") {
   ucitsfolio:::check_ucits_feasible(n_iss, single, mx, agg)
   cons_opt <- list(LongOnly(), Ucits51040(single, mx, agg))
 } else {
-  if (rule == "box" && params$max_weight * n_assets < 1)
-    stop("max_weight ", params$max_weight, " is infeasible with ", n_assets,
-         " assets; increase max_weight", call. = FALSE)
-  cons_opt <- cons_legal
+  if (rule == "box" && box_opt * n_assets < 1)
+    stop("the optimiser limit max_weight * (1 - buffer) = ", box_opt,
+         " is infeasible with ", n_assets, " assets; increase max_weight or ",
+         "reduce buffer", call. = FALSE)
+  cons_opt <- if (rule == "box") list(LongOnly(), BoxConstraint(0, box_opt)) else cons_legal
 }
 rule_label <- switch(rule, ucits = "UCITS 5/10/40", box = paste("Box", pct(params$max_weight, 0)),
                      long_only = "Long-only")
 ```
+
+```{r headline, echo = FALSE}
+head_txt <- sprintf("Rule: %s | %d tickers | %s to %s", rule_label, n_assets,
+                    rownames(returns)[1], rownames(returns)[n_obs])
+```
+
+*`r head_txt`*
 
 ## Data
 
@@ -91,8 +106,8 @@ txt <- sprintf("The data are %s. The universe has N = %d assets (%d issuers) and
 
 Tickers: `r paste(colnames(returns), collapse = ", ")`.
 
-The chosen rule is **`r rule_label`**`r if (rule == "ucits" && buffer > 0) sprintf(" with the optimiser limits tightened by a buffer of %s", pct(buffer, 0))`;
-the objective is `r objective` with the `r covariance` covariance estimator.
+The chosen rule is **`r rule_label`**`r if (rule %in% c("ucits", "box") && buffer > 0) sprintf(" with the optimiser limits tightened by a buffer of %s", pct(buffer, 0))`;
+the objective is `r obj_label` with the `r cov_label` covariance estimator.
 
 ## Correlation
 
@@ -132,7 +147,7 @@ names(w) <- colnames(returns)
 plot_allocation(w, assets, ucits = if (rule == "ucits") Ucits51040() else NULL)
 ```
 
-The in-sample allocation (`r objective`, `r covariance`) holds
+The in-sample allocation (`r obj_label`, `r cov_label`) holds
 `r sum(w >= 1e-4)` positions of at least 0.01%.
 
 ## Out-of-sample backtest
@@ -154,7 +169,7 @@ opt <- function(r, a) {
                               assets = a)
            })
 }
-nm <- paste(rule_label, objective)
+nm <- paste(rule_label, obj_label)
 st <- Strategy(nm, opt, cons_legal, rebalance_every = reb)
 ew <- Strategy("Equal weight", function(r, a) rep(1 / ncol(r), ncol(r)),
                cons_legal, rebalance_every = reb)
@@ -191,17 +206,22 @@ strategy and `r sprintf("%.2f", sm["Equal weight", "sharpe"])` for Equal weight.
 
 At each rebalance the target weights are checked against the legal limits
 (`r rule_label`), and again at the end of every period after price drift.
-`r if (rule == "ucits" && buffer > 0) sprintf("The optimiser used limits tightened by %s; the log checks the legal limits.", pct(buffer, 0))`
+`r if (rule %in% c("ucits", "box") && buffer > 0) sprintf("The optimiser used limits tightened by %s; the log checks the legal limits.", pct(buffer, 0))`
+
+```{r breach-counts, include = FALSE}
+cnt <- function(r, stage) {
+  cl <- r@compliance
+  length(unique(cl$step[cl$stage == stage & !cl$satisfied]))
+}
+n_per <- length(res[[nm]]@returns)
+b_reb <- cnt(res[[nm]], "rebalance"); b_dr <- cnt(res[[nm]], "drift")
+```
 
 ```{r compliance, fig.cap = "Compliance after drift", fig.alt = "Tiles by period for each constraint, coloured compliant or breach, with a rug marking rebalance dates."}
 plot_compliance(res[[nm]])
 ```
 
 ```{r breaches}
-cnt <- function(r, stage) {
-  cl <- r@compliance
-  length(unique(cl$step[cl$stage == stage & !cl$satisfied]))
-}
 knitr::kable(data.frame(
   Strategy = names(res),
   `Breach periods at rebalance` = vapply(res, cnt, 1L, stage = "rebalance"),
@@ -209,11 +229,22 @@ knitr::kable(data.frame(
   Periods = length(res[[1]]@returns), check.names = FALSE), row.names = FALSE)
 ```
 
+`r if (b_dr > 0) sprintf("The target weights %s at every rebalance; the %d breach periods after drift (%s of periods) are passive, caused by price drift on weights that sit on a limit. The buffer parameter tightens the limits used by the optimiser%s.", if (b_reb == 0) "are compliant" else sprintf("breach the limits in %d periods, but are otherwise compliant", b_reb), b_dr, pct(b_dr / n_per), if (rule %in% c("ucits", "box") && buffer > 0) sprintf("; a buffer of %s was used", pct(buffer, 0)) else "")`
+
 ## Limitations
 
-- The universe is chosen by the user and may reflect hindsight.
-- The frontier is in-sample.
-- Only the 5/10/40 rule is modelled, not other UCITS requirements.
-- The UCITS optimiser is a heuristic: compliant but not guaranteed globally optimal.
-- The risk-free rate is set to zero.
-- This report is not investment advice.
+```{r limitations, echo = FALSE, results = "asis"}
+cat("- The universe is chosen by the user and may reflect hindsight.\n",
+    "- The frontier is in-sample.\n", sep = "")
+if (rule == "ucits") {
+  cat("- Only the 5/10/40 rule is modelled, not other UCITS requirements.\n",
+      "- The UCITS optimiser is a heuristic: compliant but not guaranteed globally optimal.\n", sep = "")
+} else if (rule == "box") {
+  cat("- The constraint used is a long-only box with each weight at most ",
+      pct(params$max_weight, 0), "; no UCITS rule is applied.\n", sep = "")
+} else {
+  cat("- The constraint used is long-only; no UCITS rule is applied.\n")
+}
+cat("- The risk-free rate is set to zero.\n",
+    "- This report is not investment advice.\n", sep = "")
+```
