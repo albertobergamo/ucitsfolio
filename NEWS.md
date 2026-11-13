@@ -1,3 +1,8 @@
+# ucitsport 0.2.0 (development)
+
+* V2-M1: `optimise_weights()` gains `objective = "max_sharpe"` (exact
+  Charnes-Cooper QP) and the argument `rf` (per-period risk-free rate).
+
 # ucitsport 0.1.0
 
 * **Breaking (v0.0.x):** `Strategy` now has slots `constraints` (list of
@@ -78,3 +83,8 @@
   `version = 2` and xz compression for compatibility.
 * M4: the check NOTE "unable to verify current time" appears only offline and is
   environmental.
+* V2-M1: `rf` sits after `risk_aversion` and before `assets` in the signature,
+  as specified; callers passing `assets` positionally must now name it.
+* V2-M1: with `max_sharpe`, the QP-NULL error is reported with the fixed
+  "max_sharpe infeasible" message rather than `infeasible_message()`; a
+  non-positive `sum(y)` is checked inside each QP solve (before normalisation).

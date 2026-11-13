@@ -8,8 +8,9 @@ optimise_weights(
   mu,
   sigma,
   constraints = list(),
-  objective = c("min_variance", "mean_variance"),
+  objective = c("min_variance", "mean_variance", "max_sharpe"),
   risk_aversion = 1,
+  rf = 0,
   assets = NULL
 )
 }
@@ -20,10 +21,14 @@ optimise_weights(
 
 \item{constraints}{A list of \link[=Constraint-class]{Constraint} objects.}
 
-\item{objective}{\code{"min_variance"} (minimise \verb{w' Sigma w}) or
-\code{"mean_variance"} (maximise \verb{mu' w - risk_aversion / 2 * w' Sigma w}).}
+\item{objective}{\code{"min_variance"} (minimise \verb{w' Sigma w}),
+\code{"mean_variance"} (maximise \verb{mu' w - risk_aversion / 2 * w' Sigma w}) or
+\code{"max_sharpe"} (maximise \verb{(mu - rf)' w / sqrt(w' Sigma w)}).}
 
 \item{risk_aversion}{Positive risk-aversion coefficient (mean-variance only).}
+
+\item{rf}{Single finite risk-free rate per period, in the same units as \code{mu}
+(\code{"max_sharpe"} only; default 0).}
 
 \item{assets}{List of \link[=Asset-class]{Asset} objects, one per element of \code{mu}, whose
 \code{issuer} fields define the issuers for UCITS. Default \code{NULL}: every asset
@@ -46,6 +51,15 @@ compliant solution the function stops with a heuristic-failure error; it
 never returns non-compliant weights.
 }
 \details{
+\code{"max_sharpe"} is solved exactly as a Charnes-Cooper quadratic programme:
+with \code{w = y / sum(y)} it minimises \verb{y' Sigma y} subject to
+\verb{(mu - rf)' y = 1}, and each inequality \verb{a' w >= b} becomes the homogeneous
+row \verb{(a - b 1)' y >= 0}. The budget row is dropped (it is restored by the
+normalisation). It needs at least one asset with \code{mu > rf}; add
+\code{\link[=LongOnly]{LongOnly()}} to rule out a negative total \code{sum(y)}. With \code{\link[=Ucits51040]{Ucits51040()}} the
+demotion loop runs on the normalised weights, so the result is compliant but
+not guaranteed globally optimal.
+
 The returned weights are verified against every constraint with
 \code{\link[=is_satisfied]{is_satisfied()}} on the real \code{assets}, so they are compliant, but with UCITS
 they are \strong{not guaranteed to be globally optimal}.
@@ -58,6 +72,11 @@ w <- optimise_weights(colMeans(x), sigma,
                       list(LongOnly(), FullInvestment(), Ucits51040()),
                       objective = "mean_variance", risk_aversion = 5)
 round(w, 3)
+
+# maximum Sharpe ratio (Charnes-Cooper QP), long-only
+ws <- optimise_weights(colMeans(x), sigma, list(LongOnly()),
+                       objective = "max_sharpe", rf = 0.001)
+round(ws, 3)
 
 # shared issuers (17 issuers; 5/10/40 needs at least 16): UCITS applies to
 # issuer totals

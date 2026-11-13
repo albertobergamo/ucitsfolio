@@ -1,6 +1,6 @@
 Package: ucitsport
 Title: Constrained Portfolio Construction Toolkit
-Version: 0.1.0
+Version: 0.1.0.9000
 Authors@R: person("Alberto", "Bergamo", email = "albibergamo@gmail.com", role = c("aut", "cre"))
 Description: S4 classes for assets, portfolios and strategies, together with
     portfolio constraints including the UCITS 5/10/40 diversification rule.

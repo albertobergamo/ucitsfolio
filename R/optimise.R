@@ -11,6 +11,15 @@
 #' compliant solution the function stops with a heuristic-failure error; it
 #' never returns non-compliant weights.
 #'
+#' `"max_sharpe"` is solved exactly as a Charnes-Cooper quadratic programme:
+#' with `w = y / sum(y)` it minimises `y' Sigma y` subject to
+#' `(mu - rf)' y = 1`, and each inequality `a' w >= b` becomes the homogeneous
+#' row `(a - b 1)' y >= 0`. The budget row is dropped (it is restored by the
+#' normalisation). It needs at least one asset with `mu > rf`; add
+#' [LongOnly()] to rule out a negative total `sum(y)`. With [Ucits51040()] the
+#' demotion loop runs on the normalised weights, so the result is compliant but
+#' not guaranteed globally optimal.
+#'
 #' The returned weights are verified against every constraint with
 #' [is_satisfied()] on the real `assets`, so they are compliant, but with UCITS
 #' they are **not guaranteed to be globally optimal**.
@@ -18,9 +27,12 @@
 #' @param mu Numeric vector of expected returns (length N).
 #' @param sigma N x N covariance matrix (see [cov_estimate()]).
 #' @param constraints A list of [Constraint-class] objects.
-#' @param objective `"min_variance"` (minimise `w' Sigma w`) or
-#'   `"mean_variance"` (maximise `mu' w - risk_aversion / 2 * w' Sigma w`).
+#' @param objective `"min_variance"` (minimise `w' Sigma w`),
+#'   `"mean_variance"` (maximise `mu' w - risk_aversion / 2 * w' Sigma w`) or
+#'   `"max_sharpe"` (maximise `(mu - rf)' w / sqrt(w' Sigma w)`).
 #' @param risk_aversion Positive risk-aversion coefficient (mean-variance only).
+#' @param rf Single finite risk-free rate per period, in the same units as `mu`
+#'   (`"max_sharpe"` only; default 0).
 #' @param assets List of [Asset-class] objects, one per element of `mu`, whose
 #'   `issuer` fields define the issuers for UCITS. Default `NULL`: every asset
 #'   is its own issuer.
@@ -35,6 +47,11 @@
 #'                       objective = "mean_variance", risk_aversion = 5)
 #' round(w, 3)
 #'
+#' # maximum Sharpe ratio (Charnes-Cooper QP), long-only
+#' ws <- optimise_weights(colMeans(x), sigma, list(LongOnly()),
+#'                        objective = "max_sharpe", rf = 0.001)
+#' round(ws, 3)
+#'
 #' # shared issuers (17 issuers; 5/10/40 needs at least 16): UCITS applies to
 #' # issuer totals
 #' iss <- paste0("I", c(1, 1, 1, 2, 2, 3:17))
@@ -44,8 +61,9 @@
 #' round(tapply(w2, vapply(assets, function(a) a@issuer, ""), sum), 3)
 #' @export
 optimise_weights <- function(mu, sigma, constraints = list(),
-                             objective = c("min_variance", "mean_variance"),
-                             risk_aversion = 1, assets = NULL) {
+                             objective = c("min_variance", "mean_variance",
+                                           "max_sharpe"),
+                             risk_aversion = 1, rf = 0, assets = NULL) {
   objective <- match.arg(objective)
   n <- length(mu)
   if (!is.numeric(mu) || anyNA(mu) || n < 1)
@@ -56,6 +74,8 @@ optimise_weights <- function(mu, sigma, constraints = list(),
     stop("sigma must be symmetric", call. = FALSE)
   if (!is.numeric(risk_aversion) || length(risk_aversion) != 1 || risk_aversion <= 0)
     stop("risk_aversion must be a single positive number", call. = FALSE)
+  if (!is.numeric(rf) || length(rf) != 1 || !is.finite(rf))
+    stop("rf must be a single finite number", call. = FALSE)
   if (!all(vapply(constraints, is, logical(1), "Constraint")))
     stop("constraints must be a list of Constraint objects", call. = FALSE)
   if (is.null(assets)) assets <- lapply(seq_len(n), function(i) Asset(paste0("A", i)))
@@ -94,26 +114,50 @@ optimise_weights <- function(mu, sigma, constraints = list(),
   n_iss <- ncol(iss_ind)
   iss_cap <- rep(ucits_max, n_iss)  # issuer caps; demoted to `single` in the loop
 
-  if (objective == "min_variance") { dmat <- sigma; dvec <- rep(0, n) }
+  max_sharpe <- objective == "max_sharpe"
+  excess <- mu - rf
+  if (max_sharpe) {
+    if (max(excess) <= 0)
+      stop("max_sharpe undefined: no asset has expected return above rf",
+           call. = FALSE)
+    dmat <- sigma; dvec <- rep(0, n)
+  } else if (objective == "min_variance") { dmat <- sigma; dvec <- rep(0, n) }
   else { dmat <- risk_aversion * sigma; dvec <- mu }
 
+  # inequality rows a'w >= b shared by both paths (bounds and GroupCap; the
+  # issuer rows depend on iss_cap and are appended in solve_once)
+  amat_in <- matrix(0, n, 0); bvec_in <- numeric(0)
+  fl <- is.finite(lb); fu <- is.finite(ub)
+  if (any(fl)) { amat_in <- cbind(amat_in, diag(n)[, fl, drop = FALSE]); bvec_in <- c(bvec_in, lb[fl]) }
+  if (any(fu)) { amat_in <- cbind(amat_in, -diag(n)[, fu, drop = FALSE]); bvec_in <- c(bvec_in, -ub[fu]) }
+  for (g in groups) {
+    rows <- group_rows(g@groups, g@cap)
+    amat_in <- cbind(amat_in, rows$amat); bvec_in <- c(bvec_in, rows$bvec)
+  }
+
   solve_once <- function(iss_cap) {
-    amat <- matrix(1, n, 1); bvec <- 1
-    fl <- is.finite(lb); fu <- is.finite(ub)
-    if (any(fl)) { amat <- cbind(amat, diag(n)[, fl, drop = FALSE]); bvec <- c(bvec, lb[fl]) }
-    if (any(fu)) { amat <- cbind(amat, -diag(n)[, fu, drop = FALSE]); bvec <- c(bvec, -ub[fu]) }
-    for (g in groups) {
-      rows <- group_rows(g@groups, g@cap)
-      amat <- cbind(amat, rows$amat); bvec <- c(bvec, rows$bvec)
-    }
+    amat_ineq <- amat_in; bvec_ineq <- bvec_in
     if (!is.null(ucits)) {
       rows <- group_rows(issuer, iss_cap)
-      amat <- cbind(amat, rows$amat); bvec <- c(bvec, rows$bvec)
+      amat_ineq <- cbind(amat_ineq, rows$amat); bvec_ineq <- c(bvec_ineq, rows$bvec)
+    }
+    if (max_sharpe) {  # Charnes-Cooper: (a - b 1)'y >= 0, (mu - rf)'y = 1
+      amat <- cbind(excess, sweep(amat_ineq, 2, bvec_ineq))
+      bvec <- c(1, rep(0, ncol(amat_ineq)))
+    } else {
+      amat <- cbind(1, amat_ineq); bvec <- c(1, bvec_ineq)
     }
     sol <- tryCatch(quadprog::solve.QP(dmat, dvec, amat, bvec, meq = 1),
                     error = function(e) NULL)
     if (is.null(sol)) return(NULL)
     w <- sol$solution
+    if (max_sharpe) {
+      tot <- sum(w)
+      if (tot <= 1e-12)
+        stop("max_sharpe solution has non-positive total weight; add LongOnly()",
+             call. = FALSE)
+      w <- w / tot
+    }
     w[abs(w) < 1e-12] <- 0
     w
   }
@@ -122,6 +166,9 @@ optimise_weights <- function(mu, sigma, constraints = list(),
   iterations <- 0L
   repeat {
     w <- solve_once(iss_cap); iterations <- iterations + 1L
+    if (is.null(w) && max_sharpe)
+      stop("max_sharpe infeasible: constraints are inconsistent or no feasible ",
+           "portfolio has expected return above rf", call. = FALSE)
     if (is.null(w))
       stop(infeasible_message(lb, ub_box, groups, ucits, issuer, iss_cap),
            call. = FALSE)
