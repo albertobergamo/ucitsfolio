@@ -8,6 +8,8 @@
   now takes `efficient_frontier()` output.
 * A precompiled website article, "UCITS 5/10/40 on real data", a new home page
   and README, and GitHub Actions workflows for checks and the pkgdown site.
+* New `returns_from_prices()`, `fetch_returns()` and `portfolio_report()`, plus
+  an R Markdown template "Portfolio report (ucitsfolio)".
 
 ## Development log
 
@@ -143,3 +145,8 @@
   long-only estimator comparison, window spectrum, summary of findings. Only the
   README buffer table header was renamed ("Periods with a breach"); the article
   table keeps its own headers.
+* V2-M6: `returns_from_prices()` reproduces the article's weekly-return code
+  exactly (checked with `identical()` on the cached prices). The report guard
+  for `rule = "ucits"` uses the buffered limits; the Equal weight benchmark in
+  the report is also logged against the legal limits. The template calls the
+  internal `ucitsfolio:::check_ucits_feasible()`.

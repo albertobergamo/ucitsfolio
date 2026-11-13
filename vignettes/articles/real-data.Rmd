@@ -49,20 +49,8 @@ if (file.exists(cache)) {
 }
 stopifnot(all(universe$ticker %in% prices$symbol))
 
-# Weekly simple returns from adjusted prices: last trading day of each ISO week
 prices <- prices[prices$symbol %in% universe$ticker, ]
-prices$week <- format(prices$date, "%G-%V")
-last <- prices[order(prices$symbol, prices$date), ]
-last <- last[!duplicated(last[c("symbol", "week")], fromLast = TRUE), ]
-px <- tapply(last$adjusted, list(last$week, last$symbol), c)[, universe$ticker]
-wk_date <- tapply(as.character(last$date), last$week, max)
-px <- px[order(rownames(px)), ]
-returns <- px[-1, ] / px[-nrow(px), ] - 1
-rownames(returns) <- wk_date[rownames(px)][-1]
-returns <- returns[stats::complete.cases(returns), ]
-returns <- returns[order(rownames(returns)), ]
-returns <- matrix(as.numeric(returns), nrow(returns), ncol(returns),
-                  dimnames = list(rownames(returns), universe$ticker))
+returns <- returns_from_prices(prices, "weekly")
 n_obs <- nrow(returns); n_assets <- ncol(returns)
 assets <- lapply(seq_len(n_assets), function(i)
   Asset(universe$ticker[i], "equity", universe$issuer[i]))
@@ -486,7 +474,7 @@ significance.
 - In-sample, the maximum Sharpe ratio is 1.61
   under the 25% box and 1.48 under the UCITS rule (section 3).
 - Out-of-sample, Equal weight has a Sharpe ratio of 1.23;
-  the best optimised strategy is Max Sharpe UCITS (Ledoit-Wolf) with 1.10 (section 5).
+  among the strategies of section 5 the best optimised one is Max Sharpe UCITS (Ledoit-Wolf) with 1.10.
 - The range of the Sharpe ratio across the three covariance estimators is
   0.04 with the UCITS rule and 0.07 long-only
   (volatility: 0.16 and 0.46 percentage points).

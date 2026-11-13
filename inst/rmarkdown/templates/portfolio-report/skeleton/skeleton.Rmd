@@ -1,0 +1,219 @@
+---
+title: "Portfolio report"
+output:
+  html_document:
+    toc: true
+params:
+  tickers: ~
+  issuers: ~
+  from: "2015-01-01"
+  to: !r Sys.Date()
+  period: "weekly"
+  rule: "ucits"
+  max_weight: 0.25
+  buffer: 0
+  objective: "max_sharpe"
+  covariance: "ledoit_wolf"
+  window: 104
+  rebalance_every: 13
+  cost_bps: 10
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", message = FALSE,
+                      warning = FALSE, fig.width = 9, fig.height = 5.5)
+if (!"package:ucitsfolio" %in% search()) library(ucitsfolio)
+pct <- function(v, d = 1) sprintf(paste0("%.", d, "f%%"), 100 * v)
+
+rule <- match.arg(params$rule, c("ucits", "box", "long_only"))
+objective <- match.arg(params$objective, c("max_sharpe", "min_variance"))
+covariance <- match.arg(params$covariance, c("ledoit_wolf", "sample", "rmt_clip"))
+period <- match.arg(params$period, c("weekly", "monthly", "daily"))
+ppy <- c(weekly = 52, monthly = 12, daily = 252)[[period]]
+buffer <- params$buffer
+if (!is.numeric(buffer) || buffer < 0 || buffer >= 1)
+  stop("buffer must be a number in [0, 1)", call. = FALSE)
+window <- params$window; reb <- params$rebalance_every; cost <- params$cost_bps
+```
+
+```{r data, include = FALSE}
+if (is.null(params$tickers)) {
+  returns <- sim_returns
+  assets <- unname(sim_assets)
+  source_txt <- "simulated data shipped with the package (no download)"
+} else {
+  returns <- fetch_returns(params$tickers, from = params$from, to = params$to,
+                           period = period)
+  iss <- params$issuers
+  issuer_of <- stats::setNames(colnames(returns), colnames(returns))
+  if (!is.null(iss)) {
+    if (is.null(names(iss)) || !all(names(iss) %in% colnames(returns)))
+      stop("issuers must be a named character vector with tickers as names",
+           call. = FALSE)
+    issuer_of[names(iss)] <- iss
+  }
+  assets <- lapply(colnames(returns), function(tk)
+    Asset(tk, "equity", unname(issuer_of[[tk]])))
+  source_txt <- "Yahoo Finance via tidyquant"
+}
+n_obs <- nrow(returns); n_assets <- ncol(returns)
+issuers_all <- vapply(assets, function(a) a@issuer, "")
+n_iss <- length(unique(issuers_all))
+if (window >= n_obs) stop("window (", window, ") must be smaller than the number of returns (", n_obs, ")", call. = FALSE)
+
+single <- 0.05 * (1 - buffer); mx <- 0.10 * (1 - buffer); agg <- 0.40 * (1 - buffer)
+cons_legal <- switch(rule,
+  ucits = list(LongOnly(), Ucits51040()),
+  box = list(LongOnly(), BoxConstraint(0, params$max_weight)),
+  long_only = list(LongOnly()))
+if (rule == "ucits") {
+  ucitsfolio:::check_ucits_feasible(n_iss, single, mx, agg)
+  cons_opt <- list(LongOnly(), Ucits51040(single, mx, agg))
+} else {
+  if (rule == "box" && params$max_weight * n_assets < 1)
+    stop("max_weight ", params$max_weight, " is infeasible with ", n_assets,
+         " assets; increase max_weight", call. = FALSE)
+  cons_opt <- cons_legal
+}
+rule_label <- switch(rule, ucits = "UCITS 5/10/40", box = paste("Box", pct(params$max_weight, 0)),
+                     long_only = "Long-only")
+```
+
+## Data
+
+```{r data-text, echo = FALSE}
+txt <- sprintf("The data are %s. The universe has N = %d assets (%d issuers) and T = %d %s simple returns, from %s to %s.",
+               source_txt, n_assets, n_iss, n_obs, period, rownames(returns)[1],
+               rownames(returns)[n_obs])
+```
+
+`r txt`
+
+Tickers: `r paste(colnames(returns), collapse = ", ")`.
+
+The chosen rule is **`r rule_label`**`r if (rule == "ucits" && buffer > 0) sprintf(" with the optimiser limits tightened by a buffer of %s", pct(buffer, 0))`;
+the objective is `r objective` with the `r covariance` covariance estimator.
+
+## Correlation
+
+```{r correlation, fig.cap = "Correlation heatmap", fig.alt = "Heatmap of pairwise correlations between the assets, ordered by hierarchical clustering."}
+sigma <- cov_estimate(returns, covariance)
+plot_correlation(sigma)
+```
+
+```{r spectrum, fig.cap = "Eigenvalue spectrum", fig.alt = "Line chart of correlation-matrix eigenvalues by rank on a log scale for three covariance estimators with the Marchenko-Pastur upper edge as a dashed line."}
+plot_spectrum(returns)
+```
+
+N/T = `r round(n_assets / n_obs, 3)`; the Marchenko-Pastur upper edge is
+`r round((1 + sqrt(n_assets / n_obs))^2, 2)`.
+
+## Frontier (in-sample)
+
+Expected returns are the full-sample means, so this section is in-sample and
+only compares constraint sets.
+
+```{r frontier, fig.cap = "Constrained efficient frontiers (in-sample)", fig.alt = "Annualised return against volatility for the chosen rule and for long-only."}
+mu <- colMeans(returns)
+fr <- efficient_frontier(mu, sigma, cons_opt, assets, rf = 0, n_points = 20)
+frs <- list(fr)
+names(frs) <- rule_label
+if (rule != "long_only")
+  frs[["Long-only"]] <- efficient_frontier(mu, sigma, list(LongOnly()), assets,
+                                           rf = 0, n_points = 20)
+plot_frontier(frs, periods_per_year = ppy)
+```
+
+## Allocation
+
+```{r allocation, fig.cap = "Full-sample allocation", fig.alt = "Horizontal bars of portfolio weights."}
+w <- optimise_weights(mu, sigma, cons_opt, objective = objective, rf = 0, assets = assets)
+names(w) <- colnames(returns)
+plot_allocation(w, assets, ucits = if (rule == "ucits") Ucits51040() else NULL)
+```
+
+The in-sample allocation (`r objective`, `r covariance`) holds
+`r sum(w >= 1e-4)` positions of at least 0.01%.
+
+## Out-of-sample backtest
+
+Rolling window of `r window` periods, rebalancing every `r reb` periods and
+proportional costs of `r cost` bps per unit of turnover. If the optimiser
+fails at a rebalance it falls back to minimum variance with the same
+constraints; the fallbacks are counted.
+
+```{r backtest}
+fallbacks <- new.env(); fallbacks$n <- 0L
+opt <- function(r, a) {
+  sg <- cov_estimate(r, covariance)
+  tryCatch(optimise_weights(colMeans(r), sg, cons_opt, objective = objective,
+                            rf = 0, assets = a),
+           error = function(e) {
+             fallbacks$n <- fallbacks$n + 1L
+             optimise_weights(colMeans(r), sg, cons_opt, objective = "min_variance",
+                              assets = a)
+           })
+}
+nm <- paste(rule_label, objective)
+st <- Strategy(nm, opt, cons_legal, rebalance_every = reb)
+ew <- Strategy("Equal weight", function(r, a) rep(1 / ncol(r), ncol(r)),
+               cons_legal, rebalance_every = reb)
+res <- list(backtest(returns, ew, assets = assets, window = window, cost_bps = cost),
+            backtest(returns, st, assets = assets, window = window, cost_bps = cost))
+names(res) <- c("Equal weight", nm)
+```
+
+```{r performance, fig.cap = "Growth of 1", fig.alt = "Lines of cumulative wealth for Equal weight and the chosen strategy."}
+plot_performance(res)
+```
+
+```{r drawdown, fig.cap = "Drawdown", fig.alt = "Underwater areas showing the decline from the running wealth maximum."}
+plot_drawdown(res)
+```
+
+```{r summary-table}
+sm <- t(vapply(res, summary, numeric(10), periods_per_year = ppy))
+knitr::kable(data.frame(
+  Strategy = rownames(sm),
+  `Ann. return` = pct(sm[, "ann_return"]), `Ann. vol` = pct(sm[, "ann_vol"]),
+  Sharpe = round(sm[, "sharpe"], 2), `Max drawdown` = pct(sm[, "max_drawdown"]),
+  `Mean annual turnover` = pct(sm[, "mean_turnover"] * ppy, 0),
+  check.names = FALSE), row.names = FALSE, align = "lrrrrrr")
+```
+
+The out-of-sample period covers `r length(res[[1]]@returns)` periods
+(`r res[[1]]@index[1]` to `r tail(res[[1]]@index, 1)`); the optimiser fell back
+to minimum variance at `r fallbacks$n` of the `r ceiling(length(res[[1]]@returns) / reb)` rebalances.
+The Sharpe ratio is `r sprintf("%.2f", sm[nm, "sharpe"])` for the chosen
+strategy and `r sprintf("%.2f", sm["Equal weight", "sharpe"])` for Equal weight.
+
+## Compliance
+
+At each rebalance the target weights are checked against the legal limits
+(`r rule_label`), and again at the end of every period after price drift.
+`r if (rule == "ucits" && buffer > 0) sprintf("The optimiser used limits tightened by %s; the log checks the legal limits.", pct(buffer, 0))`
+
+```{r compliance, fig.cap = "Compliance after drift", fig.alt = "Tiles by period for each constraint, coloured compliant or breach, with a rug marking rebalance dates."}
+plot_compliance(res[[nm]])
+```
+
+```{r breaches}
+cnt <- function(r, stage) {
+  cl <- r@compliance
+  length(unique(cl$step[cl$stage == stage & !cl$satisfied]))
+}
+knitr::kable(data.frame(
+  Strategy = names(res),
+  `Breach periods at rebalance` = vapply(res, cnt, 1L, stage = "rebalance"),
+  `Breach periods after drift` = vapply(res, cnt, 1L, stage = "drift"),
+  Periods = length(res[[1]]@returns), check.names = FALSE), row.names = FALSE)
+```
+
+## Limitations
+
+- The universe is chosen by the user and may reflect hindsight.
+- The frontier is in-sample.
+- Only the 5/10/40 rule is modelled, not other UCITS requirements.
+- The UCITS optimiser is a heuristic: compliant but not guaranteed globally optimal.
+- The risk-free rate is set to zero.
+- This report is not investment advice.

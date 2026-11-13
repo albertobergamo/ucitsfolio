@@ -21,6 +21,16 @@ Constrained portfolio construction in R with the UCITS 5/10/40 issuer diversific
 - A no-look-ahead rolling backtest with transaction costs and a constraint compliance log.
 - ggplot2 plots for frontiers, allocations, performance, drawdowns, correlations, compliance and eigenvalue spectra.
 
+## Use it on your own tickers
+
+```r
+library(ucitsfolio)
+portfolio_report(c("AAPL", "MSFT", "JPM", "XOM", "PG", "JNJ"), rule = "box", max_weight = 0.25,
+                 from = "2018-01-01")
+```
+
+With `rule = "ucits"` the universe needs at least 16 distinct issuers. The same report is available in RStudio as a template (File > New File > R Markdown > From Template). `fetch_returns()` and `returns_from_prices()` give you the returns matrix directly.
+
 ## A result from the real-data article
 
 The article backtests a maximum-Sharpe strategy (Ledoit-Wolf covariance) on 32 US large caps. The optimiser uses limits tightened by a buffer; compliance is always checked at the legal limits.

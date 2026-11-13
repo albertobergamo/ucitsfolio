@@ -1,0 +1,6 @@
+name: Portfolio report (ucitsfolio)
+description: >
+  Constrained portfolio report: correlation structure, in-sample frontier,
+  allocation, out-of-sample backtest and compliance, for your own tickers or
+  the simulated data shipped with ucitsfolio.
+create_dir: false

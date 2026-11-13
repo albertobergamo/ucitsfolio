@@ -43,5 +43,7 @@ reference:
   - title: Plots
     contents: [plot_frontier, plot_weights, plot_drawdown, plot_allocation, plot_performance,
                plot_correlation, plot_compliance, plot_spectrum]
+  - title: Data and reports
+    contents: [returns_from_prices, fetch_returns, portfolio_report]
   - title: Data
     contents: [sim_returns, sim_assets]
