@@ -1,9 +1,30 @@
-url: ~
+url: https://albertobergamo.github.io/ucitsport/
+home:
+  title: Constrained portfolio construction with the UCITS 5/10/40 rule
+  description: >
+    S4 classes, issuer-level UCITS 5/10/40 constraints, covariance estimators,
+    quadratic-programming optimisation and a rolling backtest with a
+    compliance log.
 template:
   bootstrap: 5
+  bootswatch: flatly
+  light-switch: true
+  bslib:
+    primary: "#2C3E50"
 navbar:
   structure:
-    left: [intro, reference, articles, news]
+    left: [intro, articles, reference, news]
+    right: [search, github, lightswitch]
+  components:
+    articles:
+      text: Articles
+    news:
+      text: Changelog
+      href: news/index.html
+    github:
+      icon: fa-github
+      href: https://github.com/albertobergamo/ucitsport
+      aria-label: GitHub
 articles:
   - title: Articles
     navbar: Articles

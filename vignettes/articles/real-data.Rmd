@@ -416,9 +416,11 @@ plot_compliance(res_b[["Buffer 10%"]])
 </div>
 
 The share of periods with a breach after drift is 100.0%
-at a buffer of 0% and 52.6% at 10%; the
+at a buffer of 0% and 1.3% at 20%; the
 Sharpe ratio is 1.10 and
-1.15 respectively.
+1.08 respectively. Differences in
+Sharpe ratio across buffers are small and are not tested for statistical
+significance.
 
 ## 7. Limitations
 

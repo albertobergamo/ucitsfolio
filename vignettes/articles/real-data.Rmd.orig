@@ -290,9 +290,11 @@ plot_compliance(res_b[["Buffer 10%"]])
 ```
 
 The share of periods with a breach after drift is `r pct(n_drift[["Buffer 0%"]] / n_per)`
-at a buffer of 0% and `r pct(n_drift[["Buffer 10%"]] / n_per)` at 10%; the
+at a buffer of 0% and `r pct(n_drift[["Buffer 20%"]] / n_per)` at 20%; the
 Sharpe ratio is `r sprintf("%.2f", sb["Buffer 0%", "sharpe"])` and
-`r sprintf("%.2f", sb["Buffer 10%", "sharpe"])` respectively.
+`r sprintf("%.2f", sb["Buffer 20%", "sharpe"])` respectively. Differences in
+Sharpe ratio across buffers are small and are not tested for statistical
+significance.
 
 ## 7. Limitations
 

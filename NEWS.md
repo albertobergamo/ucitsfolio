@@ -1,4 +1,13 @@
-# ucitsport 0.2.0 (development)
+# ucitsport 0.2.0
+
+* New objective `"max_sharpe"` in `optimise_weights()`, `efficient_frontier()`,
+  and five new plots (`plot_allocation()`, `plot_performance()`,
+  `plot_correlation()`, `plot_compliance()`, `plot_spectrum()`); `plot_frontier()`
+  now takes `efficient_frontier()` output.
+* A precompiled website article, "UCITS 5/10/40 on real data", a new home page
+  and README, and GitHub Actions workflows for checks and the pkgdown site.
+
+## Development log
 
 * V2-M1: `optimise_weights()` gains `objective = "max_sharpe"` (exact
   Charnes-Cooper QP) and the argument `rf` (per-period risk-free rate).
@@ -121,3 +130,6 @@
   trading day of each ISO week (no quantmod). The UCITS optima sit exactly on
   the 10% and 40% limits, so the post-drift check in `backtest()` flags a
   breach in every period; reported as is in the article, `R/` not changed.
+* V2-M5: version 0.2.0; `plot_compliance()` tiles span the spacing between
+  periods (no stripes); home page, README, pkgdown theme and CI added. `docs/`
+  is not tracked.

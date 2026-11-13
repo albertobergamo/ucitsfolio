@@ -420,8 +420,9 @@ plot_compliance <- function(x) {
                       levels = c("Compliant", "Breach"))
   dr$label <- factor(dr$label, levels = rev(unique(dr$label)))
   rb <- data.frame(x = xs[unique(cl$step[cl$stage == "rebalance"])])
+  tile_w <- if (length(xs) > 1) stats::median(diff(as.numeric(xs))) else 1
   ggplot2::ggplot(dr, ggplot2::aes(x = .data$x, y = .data$label, fill = .data$status)) +
-    ggplot2::geom_tile() +
+    ggplot2::geom_tile(width = tile_w) +
     ggplot2::geom_rug(data = rb, ggplot2::aes(x = .data$x), sides = "b",
                       inherit.aes = FALSE, colour = "grey30") +
     ggplot2::scale_fill_manual(values = c(Compliant = plot_palette[4],

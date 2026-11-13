@@ -4,15 +4,16 @@
 \name{ucitsport-package}
 \alias{ucitsport}
 \alias{ucitsport-package}
-\title{ucitsport: Constrained Portfolio Construction Toolkit}
+\title{ucitsport: Constrained Portfolio Construction with the UCITS 5/10/40 Rule}
 \description{
-S4 classes for assets, portfolios and strategies, together with portfolio constraints including the UCITS 5/10/40 diversification rule.
+S4 classes for assets, portfolios and strategies, and portfolio constraints including the issuer-level UCITS 5/10/40 diversification rule. Covariance estimation by Ledoit-Wolf shrinkage or random-matrix eigenvalue clipping feeds quadratic-programming optimisation (minimum variance, mean-variance and maximum Sharpe). A rolling-window backtest with transaction costs records a constraint compliance log.
 }
 \seealso{
 Useful links:
 \itemize{
-  \item \url{https://github.com/<user>/ucitsport}
-  \item Report bugs at \url{https://github.com/<user>/ucitsport/issues}
+  \item \url{https://albertobergamo.github.io/ucitsport/}
+  \item \url{https://github.com/albertobergamo/ucitsport}
+  \item Report bugs at \url{https://github.com/albertobergamo/ucitsport/issues}
 }
 
 }
