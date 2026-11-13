@@ -95,18 +95,24 @@ plot_frontier <- function(x, periods_per_year = 52, label_assets = TRUE) {
                         ggplot2::aes(colour = .data$name), shape = 17, size = 4) +
     ggplot2::geom_point(data = special[special$kind == "max_sharpe", ],
                         ggplot2::aes(colour = .data$name), shape = 18, size = 5) +
-    ggplot2::geom_text(data = special,
-                       ggplot2::aes(label = .data$label, colour = .data$name),
-                       size = 3, hjust = -0.15, vjust = 1.4,
-                       show.legend = FALSE) +
     ggplot2::scale_colour_manual(values = cols) +
     ggplot2::scale_x_continuous(labels = pct) +
     ggplot2::scale_y_continuous(labels = pct) +
     ggplot2::labs(title = "Constrained efficient frontier",
-                  subtitle = "Frontier portfolios satisfy all constraints; grey = single assets",
+                  subtitle = if (length(x) > 1)
+                    "Triangle = minimum variance, diamond = maximum Sharpe; grey = single assets"
+                  else "Frontier portfolios satisfy all constraints; grey = single assets",
                   x = "Volatility (annualised)", y = "Expected return (annualised)",
                   colour = NULL) +
     plot_theme()
+  if (length(x) == 1) {
+    sp <- ggplot2::aes(label = .data$label, colour = .data$name)
+    p <- if (requireNamespace("ggrepel", quietly = TRUE))
+      p + ggrepel::geom_text_repel(data = special, mapping = sp, size = 3,
+                                   show.legend = FALSE, min.segment.length = 0)
+    else p + ggplot2::geom_text(data = special, mapping = sp, size = 3,
+                                hjust = -0.15, vjust = 1.4, show.legend = FALSE)
+  }
   if (label_assets) {
     lab <- ggplot2::aes(label = .data$ticker)
     p <- if (requireNamespace("ggrepel", quietly = TRUE))
@@ -196,7 +202,8 @@ plot_drawdown <- function(x) {
   p <- ggplot2::ggplot(dat, ggplot2::aes(x = .data$x, y = .data$drawdown,
                                          colour = .data$strategy,
                                          fill = .data$strategy)) +
-    ggplot2::geom_area(alpha = 0.25, position = "identity", linewidth = 0.5) +
+    (if (length(res) > 2) ggplot2::geom_line(linewidth = 0.6)
+     else ggplot2::geom_area(alpha = 0.25, position = "identity", linewidth = 0.5)) +
     ggplot2::scale_colour_manual(values = plot_palette) +
     ggplot2::scale_fill_manual(values = plot_palette) +
     ggplot2::scale_y_continuous(labels = function(v) paste0(round(100 * v), "%")) +
@@ -264,9 +271,9 @@ plot_allocation <- function(weights, assets = NULL, ucits = NULL, min_weight = 1
       ggplot2::labs(title = "Portfolio allocation", x = "Weight", y = NULL)
   } else {
     lab_hi <- paste("Above", pct1(ucits@single))
-    dat$group <- factor(ifelse(dat$weight > ucits@single, lab_hi, "Other issuers"),
+    dat$group <- factor(ifelse(dat$weight > ucits@single + weight_tol, lab_hi, "Other issuers"),
                         levels = c(lab_hi, "Other issuers"))
-    agg <- sum(dat$weight[dat$weight > ucits@single])
+    agg <- sum(dat$weight[dat$weight > ucits@single + weight_tol])
     p <- ggplot2::ggplot(dat, ggplot2::aes(x = .data$weight, y = .data$label,
                                            fill = .data$group)) +
       ggplot2::geom_col(width = 0.7) +
@@ -364,7 +371,7 @@ plot_correlation <- function(sigma, cluster = TRUE, show_values = ncol(sigma) <=
     ggplot2::coord_fixed() +
     ggplot2::labs(title = "Correlation", x = NULL, y = NULL, fill = NULL) +
     plot_theme() +
-    ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 45, hjust = 1),
+    ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 90, hjust = 1, vjust = 0.5),
                    panel.grid.major = ggplot2::element_blank(),
                    legend.position = "right")
   if (isTRUE(show_values))
@@ -405,7 +412,7 @@ plot_compliance <- function(x) {
   # Repeated constraint classes get a numeric suffix so each has its own row.
   key <- paste(dr$step, dr$constraint)
   occ <- stats::ave(seq_along(key), key, FUN = seq_along)
-  n_class <- table(dr$constraint[occ == 1])
+  n_class <- tapply(occ, dr$constraint, max)
   dr$label <- ifelse(n_class[dr$constraint] > 1, paste0(dr$constraint, " #", occ),
                      dr$constraint)
   dr$x <- xs[dr$step]

@@ -110,14 +110,20 @@ sigma_lw <- cov_estimate(returns, "ledoit_wolf")
 plot_correlation(sigma_lw)
 ```
 
-![plot of chunk correlation](figures/real-data-correlation-1.png)
+<div class="figure">
+<img src="figures/real-data-correlation-1.png" alt="Heatmap of pairwise correlations between the 32 stocks, ordered by hierarchical clustering; most pairs are positively correlated."  />
+<p class="caption">Correlation heatmap of the 32 assets, Ledoit-Wolf covariance</p>
+</div>
 
 
 ``` r
 plot_spectrum(returns)
 ```
 
-![plot of chunk spectrum](figures/real-data-spectrum-1.png)
+<div class="figure">
+<img src="figures/real-data-spectrum-1.png" alt="Line chart of correlation-matrix eigenvalues by rank on a log scale for the sample, Ledoit-Wolf and RMT-clipped estimators, with the Marchenko-Pastur upper edge as a dashed line."  />
+<p class="caption">Eigenvalue spectrum of the correlation matrix for three covariance estimators</p>
+</div>
 
 
 
@@ -142,7 +148,13 @@ p_frontier <- plot_frontier(list("Box 25%" = fr_a, "UCITS 5/10/40" = fr_b),
 p_frontier
 ```
 
-![plot of chunk frontier](figures/real-data-frontier-1.png)
+<div class="figure">
+<img src="figures/real-data-frontier-1.png" alt="Annualised return against volatility for two efficient frontiers, with the minimum-variance and maximum-Sharpe points marked and the single assets in grey."  />
+<p class="caption">Constrained efficient frontiers: 25% box versus UCITS 5/10/40 (in-sample)</p>
+</div>
+
+The UCITS frontier is traced by the heuristic, so it is not guaranteed to be
+concave.
 
 
 ``` r
@@ -187,7 +199,10 @@ w_ms <- optimise_weights(mu, sigma_lw, cons_b, objective = "max_sharpe",
 plot_allocation(w_ms, assets, ucits = Ucits51040())
 ```
 
-![plot of chunk allocation](figures/real-data-allocation-1.png)
+<div class="figure">
+<img src="figures/real-data-allocation-1.png" alt="Horizontal bars of issuer weights with dashed lines at the 5% and 10% limits; issuers above 5% are highlighted."  />
+<p class="caption">Max-Sharpe allocation under UCITS, by issuer</p>
+</div>
 
 The allocation holds 19 positions (weight of at least
 0.01%) across 18 issuers.
@@ -257,21 +272,31 @@ The out-of-sample period covers 470 weeks
 plot_performance(res[c(1, 2, 3, 4)])
 ```
 
-![plot of chunk perf-minvar](figures/real-data-perf-minvar-1.png)
+<div class="figure">
+<img src="figures/real-data-perf-minvar-1.png" alt="Lines of cumulative wealth for Equal weight and minimum-variance strategies using sample, Ledoit-Wolf and RMT-clipped covariance."  />
+<p class="caption">Growth of 1: Equal weight and the three minimum-variance strategies</p>
+</div>
 
 
 ``` r
 plot_performance(res[c(1, 5, 6)])
 ```
 
-![plot of chunk perf-maxsharpe](figures/real-data-perf-maxsharpe-1.png)
+<div class="figure">
+<img src="figures/real-data-perf-maxsharpe-1.png" alt="Lines of cumulative wealth for Equal weight and maximum-Sharpe strategies under UCITS and a 25% box."  />
+<p class="caption">Growth of 1: Equal weight and the two maximum-Sharpe strategies</p>
+</div>
 
 
 ``` r
-plot_drawdown(res)
+plot_drawdown(res[c("Equal weight", "Min variance UCITS (Ledoit-Wolf)",
+                    "Max Sharpe UCITS (Ledoit-Wolf)")])
 ```
 
-![plot of chunk drawdown](figures/real-data-drawdown-1.png)
+<div class="figure">
+<img src="figures/real-data-drawdown-1.png" alt="Underwater lines showing the decline from the running wealth maximum for three strategies."  />
+<p class="caption">Drawdown of Equal weight and two UCITS strategies</p>
+</div>
 
 
 ``` r
@@ -299,59 +324,101 @@ knitr::kable(tab, row.names = FALSE, align = "lrrrrrr")
 
 
 
+
+
+The Sharpe ratio of Equal weight is 1.23;
+the highest among the optimised strategies is 1.10
+(Max Sharpe UCITS (Ledoit-Wolf)). Across the three minimum-variance estimators
+the Sharpe ratio ranges from 0.89 to
+0.92.
+In this sample no optimised strategy has a higher Sharpe ratio than Equal weight, which is consistent with DeMiguel, Garlappi and Uppal (2009).
+The small spread across the three minimum-variance estimators, which share the same weight constraints, is consistent with Jagannathan and Ma (2003), who show that imposing weight constraints can reduce the effect of estimation error on minimum-variance portfolios.
+
 Costs are included in all figures above (10 bps per unit of turnover).
 Turnover includes the first trade from cash.
 
-## 6. Compliance
+## 6. Passive breaches and the compliance buffer
+
+At every rebalance the target weights satisfy the constraints (the compliance
+log has no breach at stage "rebalance"). Breaches arise from price drift
+between rebalances: they are measured on the weights after one week of drift,
+with no safety buffer. The optimum lies on the limits, so any drift away from
+them is recorded as a breach.
+
+A simple remedy is to optimise against tightened limits. For a buffer `b` the
+optimiser uses `Ucits51040(single = 0.05 * (1 - b), max = 0.10 * (1 - b),
+aggregate = 0.40 * (1 - b))`, while the compliance log keeps checking the
+legal limits. The experiment uses Max Sharpe (Ledoit-Wolf) with the same window,
+rebalancing, costs and fallback wrapper as section 5.
 
 
 ``` r
-plot_compliance(res[["Max Sharpe UCITS (Ledoit-Wolf)"]])
-```
-
-![plot of chunk compliance](figures/real-data-compliance-1.png)
-
-
-``` r
-plot_weights(res[["Max Sharpe UCITS (Ledoit-Wolf)"]])
-```
-
-![plot of chunk weights](figures/real-data-weights-1.png)
-
-
-``` r
-ucits_names <- names(res)[2:5]
-n_breach <- vapply(res[ucits_names], function(r) {
+buffers <- c(0, 0.05, 0.10, 0.20)
+res_b <- lapply(buffers, function(b) {
+  key <- paste0("Buffer ", pct(b, 0))
+  cons_opt <- list(LongOnly(), Ucits51040(0.05 * (1 - b), 0.10 * (1 - b),
+                                          0.40 * (1 - b)))
+  st <- Strategy(key, make_opt(key, "max_sharpe", "ledoit_wolf", cons_opt),
+                 ucits, rebalance_every = 13)
+  backtest(returns, st, assets = assets, window = 104, cost_bps = 10)
+})
+names(res_b) <- paste0("Buffer ", pct(buffers, 0))
+n_per <- length(res_b[[1]]@returns)
+sb <- t(vapply(res_b, summary, numeric(10), periods_per_year = 52))
+br <- function(r, stage) {
   cl <- r@compliance
-  length(unique(cl$step[cl$stage == "drift" & !cl$satisfied]))
-}, integer(1))
-knitr::kable(data.frame(Strategy = ucits_names,
-                        `Periods with a breach after drift` = unname(n_breach),
-                        Periods = length(res[[1]]@returns),
-                        check.names = FALSE), row.names = FALSE)
+  length(unique(cl$step[cl$stage == stage & !cl$satisfied]))
+}
+n_drift <- vapply(res_b, br, integer(1), stage = "drift")
+n_reb_b <- vapply(res_b, br, integer(1), stage = "rebalance")
+fb_b <- vapply(names(res_b), function(k) fallbacks[[k]], integer(1))
+knitr::kable(data.frame(
+  Buffer = pct(buffers, 0),
+  `Breach periods after drift` = n_drift,
+  `Share of periods` = pct(n_drift / n_per),
+  `Breaches at rebalance` = n_reb_b,
+  `Ann. return` = pct(sb[, "ann_return"]), `Ann. vol` = pct(sb[, "ann_vol"]),
+  Sharpe = round(sb[, "sharpe"], 2),
+  `Mean annual turnover` = pct(sb[, "mean_turnover"] * 52, 0),
+  Fallbacks = unname(fb_b),
+  check.names = FALSE), row.names = FALSE, align = "lrrrrrrrr")
 ```
 
 
 
-|Strategy                         | Periods with a breach after drift| Periods|
-|:--------------------------------|---------------------------------:|-------:|
-|Min variance UCITS (sample)      |                               470|     470|
-|Min variance UCITS (Ledoit-Wolf) |                               470|     470|
-|Min variance UCITS (RMT clip)    |                               470|     470|
-|Max Sharpe UCITS (Ledoit-Wolf)   |                               470|     470|
+|Buffer | Breach periods after drift| Share of periods| Breaches at rebalance| Ann. return| Ann. vol| Sharpe| Mean annual turnover| Fallbacks|
+|:------|--------------------------:|----------------:|---------------------:|-----------:|--------:|------:|--------------------:|---------:|
+|0%     |                        470|           100.0%|                     0|       18.1%|    16.4%|   1.10|                 220%|         0|
+|5%     |                        422|            89.8%|                     0|       19.1%|    16.4%|   1.16|                 218%|         0|
+|10%    |                        247|            52.6%|                     0|       18.6%|    16.2%|   1.15|                 210%|         0|
+|20%    |                          6|             1.3%|                     0|       17.6%|    16.2%|   1.08|                 200%|         0|
 
 
 
 
+``` r
+plot_compliance(res_b[["Buffer 0%"]])
+```
 
-At rebalance the optimiser output is checked against the constraints and
-satisfies them in all cases (the compliance log has no breach at stage
-"rebalance"). Breaches are measured on the weights after one week of price
-drift, with no safety buffer. The optimum lies on the limits: in the first
-Max Sharpe UCITS portfolio, 4 issuers sit at the 10%
-maximum and the issuers above 5% sum to 40.0% against a
-limit of 40%, so any drift away from these values is recorded as
-a breach. The table counts every such period.
+<div class="figure">
+<img src="figures/real-data-compliance-b0-1.png" alt="Tiles by period for each constraint, coloured compliant or breach, with a rug marking rebalance dates; buffer 0%."  />
+<p class="caption">Compliance after drift, Max Sharpe UCITS, buffer 0%</p>
+</div>
+
+
+``` r
+plot_compliance(res_b[["Buffer 10%"]])
+```
+
+<div class="figure">
+<img src="figures/real-data-compliance-b10-1.png" alt="Tiles by period for each constraint, coloured compliant or breach, with a rug marking rebalance dates; buffer 10%."  />
+<p class="caption">Compliance after drift, Max Sharpe UCITS, buffer 10%</p>
+</div>
+
+The share of periods with a breach after drift is 100.0%
+at a buffer of 0% and 52.6% at 10%; the
+Sharpe ratio is 1.10 and
+1.15 respectively.
 
 ## 7. Limitations
 
@@ -362,3 +429,11 @@ a breach. The table counts every such period.
   not guaranteed to be globally optimal.
 - The risk-free rate is set to zero.
 - Transaction costs are flat and proportional to turnover.
+
+## References
+
+- DeMiguel, V., Garlappi, L. and Uppal, R. (2009). Optimal versus naive
+  diversification: How inefficient is the 1/N portfolio strategy? *Review of
+  Financial Studies*, 22(5), 1915-1953.
+- Jagannathan, R. and Ma, T. (2003). Risk reduction in large portfolios: Why
+  imposing the wrong constraints helps. *Journal of Finance*, 58(4), 1651-1684.

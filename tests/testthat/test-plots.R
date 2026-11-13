@@ -78,6 +78,44 @@ test_that("V2-M3 plots return ggplots that build", {
   ok(plot_spectrum(sim_returns[1:15, 1:20]))  # T < N
 })
 
+test_that("plot_allocation uses the is_satisfied() tolerance for 'above'", {
+  skip_if_not_installed("ggplot2")
+  a <- unname(sim_assets)
+  iss <- vapply(a, function(x) x@issuer, "")
+  ui <- unique(iss)
+  mk <- function(big) {
+    tot <- setNames(rep(0, length(ui)), ui)
+    tot[names(big)] <- big
+    rest <- setdiff(ui, names(big))
+    tot[rest] <- (1 - sum(big)) / length(rest)
+    as.numeric(tot[iss] / as.numeric(table(iss)[iss]))
+  }
+  # issuers at exactly single + 1e-10 are not "above"
+  w1 <- mk(setNames(rep(0.05 + 1e-10, 3), ui[1:3]))
+  w1 <- w1 / sum(w1)
+  expect_true(is_satisfied(Ucits51040(), w1, a))
+  expect_match(plot_allocation(w1, a, ucits = Ucits51040())$labels$subtitle,
+               "above 5%: 0.0% of")
+  # issuers clearly above: subtitle equals the aggregate that is_satisfied() tests
+  w2 <- mk(setNames(c(0.10, 0.08), ui[1:2]))
+  tot <- tapply(w2, iss, sum)
+  agg <- sum(tot[tot > 0.05 + 1e-8])
+  expect_match(plot_allocation(w2, a, ucits = Ucits51040())$labels$subtitle,
+               sprintf("%.1f%%", 100 * agg), fixed = TRUE)
+})
+
+test_that("plot_compliance suffixes only repeated constraint classes", {
+  skip_if_not_installed("ggplot2")
+  mk <- function(cons) backtest(sim_returns[, 1:12],
+    Strategy("c", function(r, a) rep(1 / ncol(r), ncol(r)), constraints = cons,
+             rebalance_every = 13), window = 52)
+  lv <- function(r) levels(plot_compliance(r)$data$label)
+  expect_setequal(lv(mk(list(LongOnly(), BoxConstraint(0, 0.5)))),
+                  c("LongOnly", "BoxConstraint"))
+  expect_setequal(lv(mk(list(LongOnly(), BoxConstraint(0, 0.5), BoxConstraint(0, 0.4)))),
+                  c("LongOnly", "BoxConstraint #1", "BoxConstraint #2"))
+})
+
 test_that("plots give an informative error without ggplot2", {
   local_mocked_bindings(requireNamespace = function(...) FALSE, .package = "base")
   expect_error(plot_drawdown(ew_result()), "ggplot2")

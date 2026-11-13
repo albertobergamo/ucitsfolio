@@ -12,6 +12,12 @@
   (`vignettes/articles/`, regenerated with `vignettes/articles/precompile.R`).
   Not part of the built package; prices are cached in `data-raw/cache/` and
   never committed.
+* V2-M4b: `plot_allocation()` counts an issuer as above `single` only beyond
+  `weight_tol` (as `is_satisfied()`); `plot_compliance()` numbers only repeated
+  constraint classes; `plot_frontier()` drops special-point labels for several
+  frontiers; `plot_drawdown()` draws lines only for more than two strategies;
+  `plot_correlation()` x labels at 90 degrees. Article section 6 is now a
+  compliance-buffer experiment.
 
 # ucitsport 0.1.0
 
