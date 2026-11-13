@@ -2,6 +2,9 @@
 
 * V2-M1: `optimise_weights()` gains `objective = "max_sharpe"` (exact
   Charnes-Cooper QP) and the argument `rf` (per-period risk-free rate).
+* V2-M2: new `efficient_frontier()`; `plot_frontier()` now takes one or a
+  named list of `efficient_frontier` objects, annualises, labels the
+  min-variance and max-Sharpe points and uses ggrepel (Suggests) when present.
 
 # ucitsport 0.1.0
 
@@ -88,3 +91,11 @@
 * V2-M1: with `max_sharpe`, the QP-NULL error is reported with the fixed
   "max_sharpe infeasible" message rather than `infeasible_message()`; a
   non-positive `sum(y)` is checked inside each QP solve (before normalisation).
+* V2-M2: `plot_frontier(mu, sigma, ...)` is removed in favour of
+  `plot_frontier(efficient_frontier(...))` (v0.1 was never published); the
+  vignette is updated. AGENTS.md now allows ggrepel in Suggests and runs the
+  check with `_R_CHECK_SYSTEM_CLOCK_=0`.
+* V2-M2: grid points identical (1e-10) to the min-variance or max-Sharpe point
+  are dropped so each exact point appears once; `n_points` must be >= 2.
+* V2-M2: grid points adding no return (gain <= 1e-10, e.g. where the frontier
+  saturates against the bounds) are dropped as part of the efficient-branch filter.

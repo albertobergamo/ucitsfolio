@@ -9,7 +9,7 @@ reference:
   - title: Covariance
     contents: [cov_estimate]
   - title: Optimisation
-    contents: [optimise_weights]
+    contents: [optimise_weights, efficient_frontier]
   - title: Backtest
     contents: [backtest, "BacktestResult-class", var_historical, cvar_historical]
   - title: Plots

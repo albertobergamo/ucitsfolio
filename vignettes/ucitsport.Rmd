@@ -57,8 +57,9 @@ is_satisfied(Ucits51040(), w, unname(sim_assets))
 ```
 
 ```{r frontier, eval = has_gg}
-plot_frontier(mu, covs$ledoit_wolf, list(LongOnly(), Ucits51040()),
-              assets = unname(sim_assets), n_points = 12, label_assets = FALSE)
+fr <- efficient_frontier(mu, covs$ledoit_wolf, list(LongOnly(), Ucits51040()),
+                         assets = unname(sim_assets), n_points = 12)
+plot_frontier(fr, label_assets = FALSE)
 ```
 
 ## Backtest of three strategies

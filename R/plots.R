@@ -34,84 +34,84 @@ result_x <- function(res) {
   if (anyNA(d)) seq_along(res@index) else d
 }
 
-#' Plot the constrained efficient frontier
+#' Plot constrained efficient frontiers
 #'
-#' Traces the frontier by solving [optimise_weights()] with the mean-variance
-#' objective over a grid of risk-aversion coefficients, so every plotted point
-#' satisfies `constraints`. Individual assets are shown as grey points and the
-#' minimum-variance and maximum-Sharpe (risk-free rate 0) frontier portfolios
-#' are highlighted. Requires \pkg{ggplot2}.
+#' Draws one or several frontiers from [efficient_frontier()]. Returns and
+#' volatilities are annualised (`ret * periods_per_year`, `vol *
+#' sqrt(periods_per_year)`). Individual assets are grey points; on each frontier
+#' the minimum-variance point is a triangle and the maximum-Sharpe point a
+#' diamond, both labelled. Asset labels use \pkg{ggrepel} when installed and
+#' `check_overlap` otherwise. Requires \pkg{ggplot2}.
 #'
-#' @param mu Numeric vector of expected returns per period.
-#' @param sigma Covariance matrix of the returns (see [cov_estimate()]).
-#' @param constraints List of [Constraint-class] objects.
-#' @param assets List of [Asset-class] objects, one per element of `mu`
-#'   (default `NULL`: every asset is its own issuer). Also used for labels.
-#' @param n_points Number of risk-aversion values on the grid (at least 5).
-#' @param periods_per_year Used to annualise returns and volatility; use 1 to
-#'   keep per-period units.
+#' @param x An `efficient_frontier` object, or a named list of them (overlaid,
+#'   coloured by name; the asset cloud is taken from the first).
+#' @param periods_per_year Annualisation factor; use 1 to keep per-period units.
 #' @param label_assets Label the individual assets with their tickers.
 #' @return A `ggplot` object.
+#' @seealso [efficient_frontier()]
 #' @examples
 #' if (requireNamespace("ggplot2", quietly = TRUE)) {
 #'   x <- sim_returns[, 1:20]
-#'   plot_frontier(colMeans(x), cov_estimate(x, "ledoit_wolf"),
-#'                 list(LongOnly(), BoxConstraint(0, 0.25)),
-#'                 assets = unname(sim_assets[1:20]), n_points = 15)
+#'   sg <- cov_estimate(x, "ledoit_wolf")
+#'   fr <- efficient_frontier(colMeans(x), sg,
+#'                            list(LongOnly(), BoxConstraint(0, 0.25)),
+#'                            assets = unname(sim_assets[1:20]), n_points = 15)
+#'   plot_frontier(fr)
 #' }
 #' @export
-plot_frontier <- function(mu, sigma, constraints = list(), assets = NULL,
-                          n_points = 25, periods_per_year = 52,
-                          label_assets = TRUE) {
+plot_frontier <- function(x, periods_per_year = 52, label_assets = TRUE) {
   require_ggplot2()
   .data <- ggplot2::.data  # pronoun for aes(); avoids an rlang import
-  if (!is.numeric(n_points) || length(n_points) != 1 || n_points < 5)
-    stop("n_points must be a number >= 5", call. = FALSE)
+  if (inherits(x, "efficient_frontier")) x <- list(Frontier = x)
+  if (!is.list(x) || inherits(x, "data.frame") || length(x) == 0 ||
+      !all(vapply(x, inherits, logical(1), "efficient_frontier")))
+    stop("x must be an efficient_frontier or a list of them; call ",
+         "efficient_frontier() first", call. = FALSE)
+  if (is.null(names(x)) || any(names(x) == ""))
+    names(x) <- paste("Frontier", seq_along(x))
   if (!is.numeric(periods_per_year) || length(periods_per_year) != 1 ||
       periods_per_year < 1)
     stop("periods_per_year must be a number >= 1", call. = FALSE)
-  # risk aversion from near-zero (return seeking) to very large (min variance)
-  gammas <- c(10^seq(-1, 3, length.out = n_points - 1), 1e6)
-  pts <- lapply(gammas, function(g) {
-    w <- tryCatch(optimise_weights(mu, sigma, constraints, "mean_variance",
-                                   risk_aversion = g, assets = assets),
-                  error = function(e) NULL)
-    if (is.null(w)) return(NULL)
-    data.frame(ret = sum(w * mu) * periods_per_year,
-               vol = sqrt(drop(t(w) %*% sigma %*% w) * periods_per_year))
-  })
-  fr <- do.call(rbind, pts)
-  if (is.null(fr) || nrow(fr) == 0)
-    stop("no feasible frontier portfolio; check the constraints", call. = FALSE)
-  fr <- fr[!duplicated(round(fr, 10)), , drop = FALSE]
-  fr <- fr[order(fr$vol), , drop = FALSE]
-  min_var <- fr[which.min(fr$vol), , drop = FALSE]
-  max_sh <- fr[which.max(fr$ret / fr$vol), , drop = FALSE]
-  special <- rbind(cbind(min_var, what = "Min variance"),
-                   cbind(max_sh, what = "Max Sharpe"))
-
-  tick <- if (!is.null(assets)) vapply(assets, function(a) a@ticker, character(1))
-          else if (!is.null(names(mu))) names(mu) else paste0("A", seq_along(mu))
-  as_df <- data.frame(ticker = tick, ret = mu * periods_per_year,
-                      vol = sqrt(diag(sigma) * periods_per_year))
+  ann <- function(d) data.frame(ret = d$ret * periods_per_year,
+                                vol = d$vol * sqrt(periods_per_year))
+  fr <- do.call(rbind, lapply(names(x), function(nm)
+    cbind(ann(x[[nm]]), name = nm, kind = x[[nm]]$kind, stringsAsFactors = FALSE)))
+  fr$name <- factor(fr$name, levels = names(x))
+  special <- fr[fr$kind != "frontier", , drop = FALSE]
+  special$label <- ifelse(special$kind == "min_variance", "Min variance", "Max Sharpe")
+  a <- attr(x[[1]], "assets")
+  as_df <- data.frame(ticker = a$ticker, ret = a$ret * periods_per_year,
+                      vol = a$vol * sqrt(periods_per_year))
+  pct <- function(v) paste0(round(100 * v, 1), "%")
+  cols <- stats::setNames(rep_len(plot_palette, length(x)), names(x))
 
   p <- ggplot2::ggplot(fr, ggplot2::aes(x = .data$vol, y = .data$ret)) +
     ggplot2::geom_point(data = as_df, colour = "grey55", size = 2) +
-    ggplot2::geom_path(linewidth = 1.1, colour = plot_palette[1]) +
-    ggplot2::geom_point(data = special, ggplot2::aes(shape = .data$what,
-                                                     colour = .data$what),
-                        size = 4) +
-    ggplot2::scale_colour_manual(values = c("Min variance" = plot_palette[3],
-                                            "Max Sharpe" = plot_palette[2])) +
+    ggplot2::geom_path(ggplot2::aes(colour = .data$name), linewidth = 1.1) +
+    ggplot2::geom_point(data = special[special$kind == "min_variance", ],
+                        ggplot2::aes(colour = .data$name), shape = 17, size = 4) +
+    ggplot2::geom_point(data = special[special$kind == "max_sharpe", ],
+                        ggplot2::aes(colour = .data$name), shape = 18, size = 5) +
+    ggplot2::geom_text(data = special,
+                       ggplot2::aes(label = .data$label, colour = .data$name),
+                       size = 3, hjust = -0.15, vjust = 1.4,
+                       show.legend = FALSE) +
+    ggplot2::scale_colour_manual(values = cols) +
+    ggplot2::scale_x_continuous(labels = pct) +
+    ggplot2::scale_y_continuous(labels = pct) +
     ggplot2::labs(title = "Constrained efficient frontier",
                   subtitle = "Frontier portfolios satisfy all constraints; grey = single assets",
-                  x = "Volatility", y = "Expected return",
-                  colour = NULL, shape = NULL) +
+                  x = "Volatility (annualised)", y = "Expected return (annualised)",
+                  colour = NULL) +
     plot_theme()
-  if (label_assets)
-    p <- p + ggplot2::geom_text(data = as_df, ggplot2::aes(label = .data$ticker),
-                                colour = "grey40", size = 2.6, vjust = -0.8,
-                                check_overlap = TRUE)
+  if (label_assets) {
+    lab <- ggplot2::aes(label = .data$ticker)
+    p <- if (requireNamespace("ggrepel", quietly = TRUE))
+      p + ggrepel::geom_text_repel(data = as_df, mapping = lab, colour = "grey40",
+                                   size = 2.6, max.overlaps = Inf)
+    else p + ggplot2::geom_text(data = as_df, mapping = lab, colour = "grey40",
+                                size = 2.6, vjust = -0.8, check_overlap = TRUE)
+  }
   p
 }
 

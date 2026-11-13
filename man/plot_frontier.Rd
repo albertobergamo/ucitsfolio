@@ -2,32 +2,15 @@
 % Please edit documentation in R/plots.R
 \name{plot_frontier}
 \alias{plot_frontier}
-\title{Plot the constrained efficient frontier}
+\title{Plot constrained efficient frontiers}
 \usage{
-plot_frontier(
-  mu,
-  sigma,
-  constraints = list(),
-  assets = NULL,
-  n_points = 25,
-  periods_per_year = 52,
-  label_assets = TRUE
-)
+plot_frontier(x, periods_per_year = 52, label_assets = TRUE)
 }
 \arguments{
-\item{mu}{Numeric vector of expected returns per period.}
+\item{x}{An \code{efficient_frontier} object, or a named list of them (overlaid,
+coloured by name; the asset cloud is taken from the first).}
 
-\item{sigma}{Covariance matrix of the returns (see \code{\link[=cov_estimate]{cov_estimate()}}).}
-
-\item{constraints}{List of \link[=Constraint-class]{Constraint} objects.}
-
-\item{assets}{List of \link[=Asset-class]{Asset} objects, one per element of \code{mu}
-(default \code{NULL}: every asset is its own issuer). Also used for labels.}
-
-\item{n_points}{Number of risk-aversion values on the grid (at least 5).}
-
-\item{periods_per_year}{Used to annualise returns and volatility; use 1 to
-keep per-period units.}
+\item{periods_per_year}{Annualisation factor; use 1 to keep per-period units.}
 
 \item{label_assets}{Label the individual assets with their tickers.}
 }
@@ -35,17 +18,22 @@ keep per-period units.}
 A \code{ggplot} object.
 }
 \description{
-Traces the frontier by solving \code{\link[=optimise_weights]{optimise_weights()}} with the mean-variance
-objective over a grid of risk-aversion coefficients, so every plotted point
-satisfies \code{constraints}. Individual assets are shown as grey points and the
-minimum-variance and maximum-Sharpe (risk-free rate 0) frontier portfolios
-are highlighted. Requires \pkg{ggplot2}.
+Draws one or several frontiers from \code{\link[=efficient_frontier]{efficient_frontier()}}. Returns and
+volatilities are annualised (\code{ret * periods_per_year}, \code{vol * sqrt(periods_per_year)}). Individual assets are grey points; on each frontier
+the minimum-variance point is a triangle and the maximum-Sharpe point a
+diamond, both labelled. Asset labels use \pkg{ggrepel} when installed and
+\code{check_overlap} otherwise. Requires \pkg{ggplot2}.
 }
 \examples{
 if (requireNamespace("ggplot2", quietly = TRUE)) {
   x <- sim_returns[, 1:20]
-  plot_frontier(colMeans(x), cov_estimate(x, "ledoit_wolf"),
-                list(LongOnly(), BoxConstraint(0, 0.25)),
-                assets = unname(sim_assets[1:20]), n_points = 15)
+  sg <- cov_estimate(x, "ledoit_wolf")
+  fr <- efficient_frontier(colMeans(x), sg,
+                           list(LongOnly(), BoxConstraint(0, 0.25)),
+                           assets = unname(sim_assets[1:20]), n_points = 15)
+  plot_frontier(fr)
 }
+}
+\seealso{
+\code{\link[=efficient_frontier]{efficient_frontier()}}
 }

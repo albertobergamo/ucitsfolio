@@ -28,19 +28,23 @@ test_that("plot_drawdown and plot_weights return ggplots", {
   expect_error(plot_weights(res, top_n = 20), "top_n")
 })
 
-test_that("plot_frontier points are feasible and ordered", {
+test_that("plot_frontier returns a ggplot for one or several frontiers", {
   skip_if_not_installed("ggplot2")
   x <- sim_returns[, 1:20]
-  cons <- list(LongOnly(), BoxConstraint(0, 0.25))
-  p <- plot_frontier(colMeans(x), cov_estimate(x, "ledoit_wolf"), cons,
-                     assets = unname(sim_assets[1:20]), n_points = 10)
+  sg <- cov_estimate(x, "ledoit_wolf")
+  a <- unname(sim_assets[1:20])
+  f1 <- efficient_frontier(colMeans(x), sg, list(LongOnly()), a, n_points = 8)
+  f2 <- efficient_frontier(colMeans(x), sg, list(LongOnly(), BoxConstraint(0, 0.25)),
+                           a, n_points = 8)
+  p <- plot_frontier(f1)
   expect_s3_class(p, "ggplot")
   expect_no_error(ggplot2::ggplot_build(p))
-  fr <- p$data
-  expect_gt(nrow(fr), 2)
-  expect_false(is.unsorted(fr$vol))
-  expect_error(plot_frontier(colMeans(x), cov_estimate(x), cons, n_points = 2),
-               "n_points")
+  p2 <- plot_frontier(list(Long = f1, Boxed = f2), label_assets = FALSE)
+  expect_s3_class(p2, "ggplot")
+  expect_no_error(ggplot2::ggplot_build(p2))
+  expect_error(plot_frontier(colMeans(x)), "efficient_frontier")
+  expect_error(plot_frontier(list(f1, 1)), "efficient_frontier")
+  expect_error(plot_frontier(f1, periods_per_year = 0), "periods_per_year")
 })
 
 test_that("plots give an informative error without ggplot2", {
