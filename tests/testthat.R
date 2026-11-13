@@ -1,4 +1,4 @@
 library(testthat)
-library(ucitsport)
+library(ucitsfolio)
 
-test_check("ucitsport")
+test_check("ucitsfolio")

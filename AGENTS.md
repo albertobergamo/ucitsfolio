@@ -1,4 +1,4 @@
-# ucitsport — agent rules
+# ucitsfolio — agent rules
 Goal: turn legacy/ (exam toolkit: S4 classes Asset/Portfolio/Strategy, quadprog mean-variance, tidyquant data, backtest, ggplot2) into an installable R package passing R CMD check with 0 errors, 0 warnings.
 - Work only inside this repo. legacy/ is read-only reference and listed in .Rbuildignore.
 - One milestone per task; stop at its DONE line. Commit "M<n>: <summary>". Never push, never add remotes.

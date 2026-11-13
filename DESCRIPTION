@@ -1,4 +1,4 @@
-Package: ucitsport
+Package: ucitsfolio
 Title: Constrained Portfolio Construction with the UCITS 5/10/40 Rule
 Version: 0.2.0
 Authors@R: person("Alberto", "Bergamo", email = "albibergamo@gmail.com", role = c("aut", "cre"))
@@ -18,7 +18,7 @@ Config/testthat/edition: 3
 Config/roxygen2/version: 8.1.1
 LazyData: true
 VignetteBuilder: knitr
-URL: https://albertobergamo.github.io/ucitsport/,
-    https://github.com/albertobergamo/ucitsport
-BugReports: https://github.com/albertobergamo/ucitsport/issues
+URL: https://albertobergamo.github.io/ucitsfolio/,
+    https://github.com/albertobergamo/ucitsfolio
+BugReports: https://github.com/albertobergamo/ucitsfolio/issues
 Config/Needs/website: pkgdown

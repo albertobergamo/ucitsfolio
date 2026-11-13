@@ -1,4 +1,4 @@
-# Simulated data shipped with ucitsport. Run from the package root:
+# Simulated data shipped with ucitsfolio. Run from the package root:
 #   Rscript data-raw/simulate.R
 # No market data is downloaded or shipped.
 pkgload::load_all(".", quiet = TRUE)

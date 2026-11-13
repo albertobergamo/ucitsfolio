@@ -1,8 +1,8 @@
 ---
-title: "Constrained portfolio construction with ucitsport"
+title: "Constrained portfolio construction with ucitsfolio"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Constrained portfolio construction with ucitsport}
+  %\VignetteIndexEntry{Constrained portfolio construction with ucitsfolio}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
@@ -11,7 +11,7 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7,
                       fig.height = 4, dpi = 80)
 has_gg <- requireNamespace("ggplot2", quietly = TRUE)
-library(ucitsport)
+library(ucitsfolio)
 ```
 
 This vignette uses only simulated data shipped with the package: `sim_returns`

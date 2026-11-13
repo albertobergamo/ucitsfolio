@@ -1,17 +1,17 @@
-# ucitsport
+# ucitsfolio
 
 Constrained portfolio construction in R with the UCITS 5/10/40 issuer diversification rule.
 
 <!-- badges: start -->
-[![R-CMD-check](https://github.com/albertobergamo/ucitsport/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/albertobergamo/ucitsport/actions/workflows/R-CMD-check.yaml)
-[![pkgdown site](https://img.shields.io/badge/docs-pkgdown-blue)](https://albertobergamo.github.io/ucitsport/)
+[![R-CMD-check](https://github.com/albertobergamo/ucitsfolio/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/albertobergamo/ucitsfolio/actions/workflows/R-CMD-check.yaml)
+[![pkgdown site](https://img.shields.io/badge/docs-pkgdown-blue)](https://albertobergamo.github.io/ucitsfolio/)
 [![License: GPL-3](https://img.shields.io/badge/license-GPL--3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 [![Lifecycle: experimental](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](https://lifecycle.r-lib.org/articles/stages.html#experimental)
 <!-- badges: end -->
 
 ![Constrained efficient frontiers under a 25% box and under the UCITS 5/10/40 rule, with minimum-variance and maximum-Sharpe points](man/figures/frontier.png)
 
-*In-sample illustration on 32 US large caps; see the [real-data article](https://albertobergamo.github.io/ucitsport/articles/real-data.html).*
+*In-sample illustration on 32 US large caps; see the [real-data article](https://albertobergamo.github.io/ucitsfolio/articles/real-data.html).*
 
 ## What it does
 
@@ -32,19 +32,19 @@ The article backtests a maximum-Sharpe strategy (Ledoit-Wolf covariance) on 32 U
 | 10%    | 52.6%            | 1.15   | 210%                 |
 | 20%    | 1.3%             | 1.08   | 200%                 |
 
-"Share of periods" is the share of periods with a constraint breach after price drift. Full details are in the [article](https://albertobergamo.github.io/ucitsport/articles/real-data.html).
+"Share of periods" is the share of periods with a constraint breach after price drift. Full details are in the [article](https://albertobergamo.github.io/ucitsfolio/articles/real-data.html).
 
 ## Installation
 
 ```r
 # install.packages("remotes")
-remotes::install_github("albertobergamo/ucitsport")
+remotes::install_github("albertobergamo/ucitsfolio")
 ```
 
 ## Example
 
 ```r
-library(ucitsport)
+library(ucitsfolio)
 assets <- unname(sim_assets)
 cons <- list(LongOnly(), FullInvestment(), Ucits51040())
 opt <- function(returns, assets)
@@ -56,7 +56,7 @@ summary(res, periods_per_year = 52)
 plot_drawdown(res)
 ```
 
-See `vignette("ucitsport")` for a full walk-through on simulated data.
+See `vignette("ucitsfolio")` for a full walk-through on simulated data.
 
 ## Scope and limits
 

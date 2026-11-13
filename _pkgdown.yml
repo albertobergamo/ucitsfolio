@@ -1,4 +1,4 @@
-url: https://albertobergamo.github.io/ucitsport/
+url: https://albertobergamo.github.io/ucitsfolio/
 home:
   title: Constrained portfolio construction with the UCITS 5/10/40 rule
   description: >
@@ -23,7 +23,7 @@ navbar:
       href: news/index.html
     github:
       icon: fa-github
-      href: https://github.com/albertobergamo/ucitsport
+      href: https://github.com/albertobergamo/ucitsfolio
       aria-label: GitHub
 articles:
   - title: Articles

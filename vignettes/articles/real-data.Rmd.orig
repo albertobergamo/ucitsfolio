@@ -5,7 +5,7 @@ title: "UCITS 5/10/40 on real data"
 ```{r setup, include = FALSE}
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>", message = FALSE,
                       warning = FALSE)
-if (!"package:ucitsport" %in% search()) library(ucitsport)
+if (!"package:ucitsfolio" %in% search()) library(ucitsfolio)
 pct <- function(v, d = 1) sprintf(paste0("%.", d, "f%%"), 100 * v)
 ```
 
