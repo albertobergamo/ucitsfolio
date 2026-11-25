@@ -10,3 +10,4 @@
 ^data-raw$
 ^README\.Rmd$
 ^vignettes/articles$
+^riskbench$
