@@ -1,9 +1,13 @@
 #' Historical Value-at-Risk and Conditional VaR
 #'
 #' `var_historical()` is minus the empirical `(1 - level)` quantile of the
-#' returns (`type = 1`, no interpolation); `cvar_historical()` is minus the mean
-#' of the returns at or below that quantile. Both are reported as positive
-#' losses.
+#' returns (type 1, no interpolation): with `x_(1) <= ... <= x_(n)` the sorted
+#' returns and `p = round(1 - level, 12)`, it is `-x_(k)` with
+#' `k = max(1, ceiling(n * p - 1e-9))`, computed explicitly because
+#' `stats::quantile(type = 1)` can return `x_(k + 1)` when the floating-point
+#' product `n * p` lies just above an integer (for example `n = 100`,
+#' `level = 0.93`). `cvar_historical()` is minus the mean of the returns at or
+#' below `x_(k)`. Both are reported as positive losses.
 #'
 #' @param returns Numeric vector of returns.
 #' @param level Confidence level, e.g. 0.95.
@@ -15,7 +19,9 @@
 #' @export
 var_historical <- function(returns, level = 0.95) {
   check_returns_level(returns, level)
-  -unname(stats::quantile(returns, round(1 - level, 12), type = 1))
+  x <- sort(returns)
+  k <- max(1, ceiling(length(x) * round(1 - level, 12) - 1e-9))
+  -unname(x[k])
 }
 
 #' @rdname var_historical

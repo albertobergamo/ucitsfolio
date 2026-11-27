@@ -19,9 +19,13 @@ A single number.
 }
 \description{
 \code{var_historical()} is minus the empirical \code{(1 - level)} quantile of the
-returns (\code{type = 1}, no interpolation); \code{cvar_historical()} is minus the mean
-of the returns at or below that quantile. Both are reported as positive
-losses.
+returns (type 1, no interpolation): with \verb{x_(1) <= ... <= x_(n)} the sorted
+returns and \code{p = round(1 - level, 12)}, it is \code{-x_(k)} with
+\code{k = max(1, ceiling(n * p - 1e-9))}, computed explicitly because
+\code{stats::quantile(type = 1)} can return \code{x_(k + 1)} when the floating-point
+product \code{n * p} lies just above an integer (for example \code{n = 100},
+\code{level = 0.93}). \code{cvar_historical()} is minus the mean of the returns at or
+below \code{x_(k)}. Both are reported as positive losses.
 }
 \examples{
 r <- -(1:100) / 100

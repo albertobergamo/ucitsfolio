@@ -1,3 +1,11 @@
+# ucitsfolio 0.2.1
+
+* `var_historical()` and `cvar_historical()` use an explicit type-1 order statistic,
+  `x_(k)` with `k = max(1, ceiling(n * p - 1e-9))`. `stats::quantile(type = 1)` returns
+  `x_(k + 1)` when the floating-point product `n * p` lies just above an integer (for
+  example `n = 100`, `level = 0.93`, on R 4.5.2); the results now do not depend on it.
+  Found during the audit of the companion package riskbench.
+
 # ucitsfolio 0.2.0
 
 * The package was renamed from ucitsport to ucitsfolio before its first public release.
