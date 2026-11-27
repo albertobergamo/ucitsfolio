@@ -1,0 +1,104 @@
+# ucitsfolio
+
+Constrained portfolio construction in R with the UCITS 5/10/40 issuer
+diversification rule.
+
+![Constrained efficient frontiers](reference/figures/frontier.png)
+
+Constrained efficient frontiers
+
+*In-sample illustration on 32 US large caps; see the [real-data
+article](https://albertobergamo.github.io/ucitsfolio/articles/real-data.html).*
+
+## What it does
+
+- Constraints (long-only, full investment, box, group caps and the UCITS
+  5/10/40 rule) are checked at issuer level and return a violations
+  table.
+- Three covariance estimators: sample, Ledoit-Wolf shrinkage and
+  random-matrix (RMT) eigenvalue clipping.
+- A quadratic-programming optimiser with three objectives: minimum
+  variance, mean-variance and maximum Sharpe.
+- A no-look-ahead rolling backtest with transaction costs and a
+  constraint compliance log.
+- ggplot2 plots for frontiers, allocations, performance, drawdowns,
+  correlations, compliance and eigenvalue spectra.
+
+## Use it on your own tickers
+
+``` r
+
+library(ucitsfolio)
+portfolio_report(c("AAPL", "MSFT", "JPM", "XOM", "PG", "JNJ"), rule = "box", max_weight = 0.25,
+                 from = "2018-01-01")
+```
+
+With `rule = "ucits"` the universe needs at least 16 distinct issuers.
+The same report is available in RStudio as a template (File \> New File
+\> R Markdown \> From Template).
+[`fetch_returns()`](https://albertobergamo.github.io/ucitsfolio/reference/fetch_returns.md)
+and
+[`returns_from_prices()`](https://albertobergamo.github.io/ucitsfolio/reference/returns_from_prices.md)
+give you the returns matrix directly.
+
+## A result from the real-data article
+
+The article backtests a maximum-Sharpe strategy (Ledoit-Wolf covariance)
+on 32 US large caps. The optimiser uses limits tightened by a buffer;
+compliance is always checked at the legal limits.
+
+| Buffer | Periods with a breach | Sharpe | Mean annual turnover |
+|:-------|----------------------:|-------:|---------------------:|
+| 0%     |                100.0% |   1.10 |                 220% |
+| 5%     |                 89.8% |   1.16 |                 218% |
+| 10%    |                 52.6% |   1.15 |                 210% |
+| 20%    |                  1.3% |   1.08 |                 200% |
+
+Breaches are counted after price drift. Full details are in the
+[article](https://albertobergamo.github.io/ucitsfolio/articles/real-data.html).
+
+## Installation
+
+``` r
+
+# install.packages("remotes")
+remotes::install_github("albertobergamo/ucitsfolio")
+```
+
+## Example
+
+``` r
+
+library(ucitsfolio)
+assets <- unname(sim_assets)
+cons <- list(LongOnly(), FullInvestment(), Ucits51040())
+opt <- function(returns, assets)
+  optimise_weights(colMeans(returns), cov_estimate(returns, "ledoit_wolf"), cons,
+                   "max_sharpe", rf = 0, assets = assets)
+st <- Strategy("lw-ucits", opt, constraints = cons, rebalance_every = 13)
+res <- backtest(sim_returns, st, assets = assets, window = 104, cost_bps = 10)
+summary(res, periods_per_year = 52)
+plot_drawdown(res)
+```
+
+See
+[`vignette("ucitsfolio")`](https://albertobergamo.github.io/ucitsfolio/articles/ucitsfolio.md)
+for a full walk-through on simulated data.
+
+## Scope and limits
+
+- Only the 5/10/40 rule of Article 52 of the UCITS Directive is
+  modelled.
+- The UCITS optimiser is a heuristic: it returns compliant weights,
+  which are not guaranteed to be globally optimal. For the exact UCITS
+  5/10/40 minimum-variance portfolio (branch and bound) and for VaR
+  model validation, see the companion package
+  [riskbench](https://github.com/albertobergamo/riskbench).
+- This is research and teaching code, not investment advice.
+
+The same rule is the constraint set of my MSc thesis on
+UCITS-constrained reinforcement learning for portfolio rebalancing (Ca’
+Foscari University of Venice, 2026).
+
+The package grew out of a course project for “R Coding and Finance
+Analytics” at Ca’ Foscari University of Venice.
