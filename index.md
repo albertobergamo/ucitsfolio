@@ -90,9 +90,9 @@ for a full walk-through on simulated data.
 - Only the 5/10/40 rule of Article 52 of the UCITS Directive is
   modelled.
 - The UCITS optimiser is a heuristic: it returns compliant weights,
-  which are not guaranteed to be globally optimal. For the exact UCITS
-  5/10/40 minimum-variance portfolio (branch and bound) and for VaR
-  model validation, see the companion package
+  which are not guaranteed to be globally optimal. For the UCITS 5/10/40
+  minimum-variance portfolio (branch and bound) and for VaR model
+  validation, see the companion package
   [riskbench](https://github.com/albertobergamo/riskbench).
 - This is research and teaching code, not investment advice.
 
