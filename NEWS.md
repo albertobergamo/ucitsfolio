@@ -5,6 +5,9 @@
   `--no-manual` and `--compact-vignettes=gs+qpdf`. `r-lib/actions/setup-r`
   sets `NOT_CRAN=true`, and `actions/checkout` is v6.
 
+* Declare `tidyr` in Suggests. `vignettes/ucitsfolio.Rmd` calls
+  `tidyr::pivot_wider()` in a chunk that is not evaluated.
+
 # ucitsfolio 0.2.1
 
 * `var_historical()` and `cvar_historical()` use an explicit type-1 order statistic,
