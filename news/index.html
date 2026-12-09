@@ -41,6 +41,10 @@
     </div>
 
     <div class="section level2">
+<h2 class="pkg-version" data-toc-text="development version" id="ucitsfolio-development-version">ucitsfolio (development version)<a class="anchor" aria-label="anchor" href="#ucitsfolio-development-version"></a></h2>
+<ul><li>Declare <code>tidyr</code> in Suggests. <code>vignettes/ucitsfolio.Rmd</code> calls <code><a href="https://tidyr.tidyverse.org/reference/pivot_wider.html" class="external-link">tidyr::pivot_wider()</a></code> in a chunk that is not evaluated.</li>
+</ul></div>
+    <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.2.1" id="ucitsfolio-021">ucitsfolio 0.2.1<a class="anchor" aria-label="anchor" href="#ucitsfolio-021"></a></h2>
 <ul><li>
 <code><a href="../reference/var_historical.html">var_historical()</a></code> and <code><a href="../reference/var_historical.html">cvar_historical()</a></code> use an explicit type-1 order statistic, <code>x_(k)</code> with <code>k = max(1, ceiling(n * p - 1e-9))</code>. <code>stats::quantile(type = 1)</code> returns <code>x_(k + 1)</code> when the floating-point product <code>n * p</code> lies just above an integer (for example <code>n = 100</code>, <code>level = 0.93</code>, on R 4.5.2); the results now do not depend on it. Found during the audit of the companion package riskbench.</li>

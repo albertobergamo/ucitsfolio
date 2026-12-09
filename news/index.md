@@ -1,5 +1,11 @@
 # Changelog
 
+## ucitsfolio (development version)
+
+- Declare `tidyr` in Suggests. `vignettes/ucitsfolio.Rmd` calls
+  [`tidyr::pivot_wider()`](https://tidyr.tidyverse.org/reference/pivot_wider.html)
+  in a chunk that is not evaluated.
+
 ## ucitsfolio 0.2.1
 
 - [`var_historical()`](https://albertobergamo.github.io/ucitsfolio/reference/var_historical.md)
