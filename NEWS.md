@@ -1,3 +1,8 @@
+# ucitsfolio (development version)
+
+* Declare `tidyr` in Suggests. `vignettes/ucitsfolio.Rmd` calls
+  `tidyr::pivot_wider()` in a chunk that is not evaluated.
+
 # ucitsfolio 0.2.1
 
 * `var_historical()` and `cvar_historical()` use an explicit type-1 order statistic,
