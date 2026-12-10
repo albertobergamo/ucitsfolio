@@ -44,8 +44,8 @@ A T x N matrix of simple returns, see
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
+if (interactive() && requireNamespace("tidyquant", quietly = TRUE)) {
 r <- fetch_returns(c("AAPL", "MSFT", "JPM", "XOM"), from = "2020-01-01")
 dim(r)
-} # }
+}
 ```

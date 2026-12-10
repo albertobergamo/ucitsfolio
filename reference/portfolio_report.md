@@ -14,7 +14,7 @@ portfolio_report(
   tickers = NULL,
   ...,
   output_file = "portfolio-report.html",
-  output_dir = getwd()
+  output_dir = tempdir()
 )
 ```
 
@@ -48,7 +48,7 @@ portfolio_report(
 
 - output_dir:
 
-  Directory of the report.
+  Directory of the report; defaults to tempdir().
 
 ## Value
 
@@ -57,7 +57,11 @@ The path of the report, invisibly.
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
-portfolio_report(rule = "box", max_weight = 0.25, output_dir = tempdir())
-} # }
+if (requireNamespace("rmarkdown", quietly = TRUE) &&
+    requireNamespace("ggplot2", quietly = TRUE) &&
+    rmarkdown::pandoc_available()) {
+  # \donttest{
+    portfolio_report(rule = "box", max_weight = 0.25, output_dir = tempdir())
+  # }
+}
 ```

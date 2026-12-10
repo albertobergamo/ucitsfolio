@@ -1,5 +1,13 @@
 # Changelog
 
+## ucitsfolio (development version)
+
+- [`portfolio_report()`](https://albertobergamo.github.io/ucitsfolio/reference/portfolio_report.md)
+  writes to [`tempdir()`](https://rdrr.io/r/base/tempfile.html) by
+  default (CRAN policy; pass `output_dir` to keep it elsewhere).
+
+- The method references in DESCRIPTION and the runnable examples.
+
 ## ucitsfolio 0.3.0
 
 - [`check_ucits_feasible()`](https://albertobergamo.github.io/ucitsfolio/reference/check_ucits_feasible.md)
