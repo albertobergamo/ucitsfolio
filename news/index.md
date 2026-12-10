@@ -1,12 +1,17 @@
 # Changelog
 
-## ucitsfolio (development version)
+## ucitsfolio 0.3.1
 
 - [`portfolio_report()`](https://albertobergamo.github.io/ucitsfolio/reference/portfolio_report.md)
   writes to [`tempdir()`](https://rdrr.io/r/base/tempfile.html) by
   default (CRAN policy; pass `output_dir` to keep it elsewhere).
 
-- The method references in DESCRIPTION and the runnable examples.
+- DESCRIPTION cites the covariance methods with DOIs, and the examples
+  of
+  [`portfolio_report()`](https://albertobergamo.github.io/ucitsfolio/reference/portfolio_report.md)
+  and
+  [`fetch_returns()`](https://albertobergamo.github.io/ucitsfolio/reference/fetch_returns.md)
+  no longer use `\dontrun`.
 
 ## ucitsfolio 0.3.0
 
