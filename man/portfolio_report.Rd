@@ -8,7 +8,7 @@ portfolio_report(
   tickers = NULL,
   ...,
   output_file = "portfolio-report.html",
-  output_dir = getwd()
+  output_dir = tempdir()
 )
 }
 \arguments{
@@ -27,7 +27,7 @@ the optimiser; the compliance log keeps the legal limits), \code{title}, \code{o
 
 \item{output_file}{File name of the HTML report.}
 
-\item{output_dir}{Directory of the report.}
+\item{output_dir}{Directory of the report; defaults to tempdir().}
 }
 \value{
 The path of the report, invisibly.
@@ -41,7 +41,11 @@ Template. Requires \pkg{rmarkdown} and \pkg{ggplot2} (and \pkg{tidyquant}
 when \code{tickers} is given).
 }
 \examples{
-\dontrun{
-portfolio_report(rule = "box", max_weight = 0.25, output_dir = tempdir())
+if (requireNamespace("rmarkdown", quietly = TRUE) &&
+    requireNamespace("ggplot2", quietly = TRUE) &&
+    rmarkdown::pandoc_available()) {
+  \donttest{
+    portfolio_report(rule = "box", max_weight = 0.25, output_dir = tempdir())
+  }
 }
 }

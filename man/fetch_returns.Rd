@@ -27,7 +27,7 @@ converts them with \code{\link[=returns_from_prices]{returns_from_prices()}}. Re
 and the \pkg{tidyquant} package.
 }
 \examples{
-\dontrun{
+if (interactive() && requireNamespace("tidyquant", quietly = TRUE)) {
 r <- fetch_returns(c("AAPL", "MSFT", "JPM", "XOM"), from = "2020-01-01")
 dim(r)
 }

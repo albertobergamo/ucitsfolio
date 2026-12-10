@@ -51,15 +51,19 @@ check_ucits_feasible <- function(n_issuers, single, max, aggregate) {
 #'   `covariance` (`"ledoit_wolf"`, `"sample"`, `"rmt_clip"`), `window`,
 #'   `rebalance_every` and `cost_bps`.
 #' @param output_file File name of the HTML report.
-#' @param output_dir Directory of the report.
+#' @param output_dir Directory of the report; defaults to tempdir().
 #' @return The path of the report, invisibly.
 #' @examples
-#' \dontrun{
-#' portfolio_report(rule = "box", max_weight = 0.25, output_dir = tempdir())
+#' if (requireNamespace("rmarkdown", quietly = TRUE) &&
+#'     requireNamespace("ggplot2", quietly = TRUE) &&
+#'     rmarkdown::pandoc_available()) {
+#'   \donttest{
+#'     portfolio_report(rule = "box", max_weight = 0.25, output_dir = tempdir())
+#'   }
 #' }
 #' @export
 portfolio_report <- function(tickers = NULL, ..., output_file = "portfolio-report.html",
-                             output_dir = getwd()) {
+                             output_dir = tempdir()) {
   for (pkg in c("rmarkdown", "ggplot2"))
     if (!requireNamespace(pkg, quietly = TRUE))
       stop("Package '", pkg, "' is required; install it with install.packages(\"",
