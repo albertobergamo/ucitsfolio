@@ -42,7 +42,7 @@ The article backtests a maximum-Sharpe strategy (Ledoit-Wolf covariance) on 32 U
 | 10%    | 52.6%            | 1.15   | 210%                 |
 | 20%    | 1.3%             | 1.08   | 200%                 |
 
-Breaches are counted after price drift. Full details are in the [article](https://albertobergamo.github.io/ucitsfolio/articles/real-data.html).
+Breaches are counted after price drift. The universe is today's large caps, chosen with hindsight, so the Sharpe ratios illustrate the buffer trade-off and are not an estimate of future performance. Full details are in the [article](https://albertobergamo.github.io/ucitsfolio/articles/real-data.html).
 
 ## Installation
 
