@@ -1,9 +1,9 @@
-# ucitsfolio (development version)
+# ucitsfolio 0.3.1
 
 * `portfolio_report()` writes to `tempdir()` by default (CRAN policy; pass
   `output_dir` to keep it elsewhere).
 
-* The method references in DESCRIPTION and the runnable examples.
+* DESCRIPTION cites the covariance methods with DOIs, and the examples of `portfolio_report()` and `fetch_returns()` no longer use `\dontrun`.
 
 # ucitsfolio 0.3.0
 

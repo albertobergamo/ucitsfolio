@@ -1,6 +1,6 @@
 Package: ucitsfolio
 Title: Constrained Portfolio Construction with the UCITS 5/10/40 Rule
-Version: 0.3.0
+Version: 0.3.1
 Authors@R: person("Alberto", "Bergamo", email = "albibergamo@gmail.com", role = c("aut", "cre"))
 Description: S4 classes for assets, portfolios and strategies, and portfolio
     constraints including the issuer-level UCITS 5/10/40 diversification rule.
