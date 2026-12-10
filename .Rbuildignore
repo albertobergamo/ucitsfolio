@@ -11,3 +11,4 @@
 ^README\.Rmd$
 ^vignettes/articles$
 ^riskbench$
+^LICENSE\.md$
