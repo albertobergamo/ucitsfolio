@@ -1,4 +1,7 @@
-# ucitsfolio (development version)
+# ucitsfolio 0.3.0
+
+* `check_ucits_feasible()` is exported, and the report template calls it
+  through the public API.
 
 * The R-CMD-check workflow matches riskbench: macOS release, Windows release,
   Ubuntu release, Ubuntu devel and Ubuntu oldrel-1. Build arguments stay
@@ -7,9 +10,6 @@
 
 * Declare `tidyr` in Suggests. `vignettes/ucitsfolio.Rmd` calls
   `tidyr::pivot_wider()` in a chunk that is not evaluated.
-
-* `check_ucits_feasible()` is exported, and the report template calls it
-  through the public API.
 
 # ucitsfolio 0.2.1
 
