@@ -74,7 +74,7 @@ cons_legal <- switch(rule,
   box = list(LongOnly(), BoxConstraint(0, params$max_weight)),
   long_only = list(LongOnly()))
 if (rule == "ucits") {
-  ucitsfolio:::check_ucits_feasible(n_iss, single, mx, agg)
+  ucitsfolio::check_ucits_feasible(n_iss, single, mx, agg)
   cons_opt <- list(LongOnly(), Ucits51040(single, mx, agg))
 } else {
   if (rule == "box" && box_opt * n_assets < 1)
