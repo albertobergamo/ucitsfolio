@@ -33,7 +33,7 @@ reference:
   - title: Classes
     contents: [Asset, Portfolio, Strategy, "Asset-class", "Portfolio-class", "Strategy-class"]
   - title: Constraints
-    contents: [LongOnly, FullInvestment, BoxConstraint, GroupCap, Ucits51040, "Constraint-class", is_satisfied]
+    contents: [LongOnly, FullInvestment, BoxConstraint, GroupCap, Ucits51040, "Constraint-class", is_satisfied, check_ucits_feasible]
   - title: Covariance
     contents: [cov_estimate]
   - title: Optimisation
