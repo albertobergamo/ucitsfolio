@@ -32,6 +32,8 @@
   : Constraint classes
 - [`is_satisfied()`](https://albertobergamo.github.io/ucitsfolio/reference/is_satisfied.md)
   : Check whether weights satisfy a constraint
+- [`check_ucits_feasible()`](https://albertobergamo.github.io/ucitsfolio/reference/check_ucits_feasible.md)
+  : Check whether issuers can hold a fully invested UCITS portfolio
 
 ## Covariance
 

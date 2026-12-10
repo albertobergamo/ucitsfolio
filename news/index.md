@@ -12,6 +12,9 @@
   [`tidyr::pivot_wider()`](https://tidyr.tidyverse.org/reference/pivot_wider.html)
   in a chunk that is not evaluated.
 
+- [`check_ucits_feasible()`](https://albertobergamo.github.io/ucitsfolio/reference/check_ucits_feasible.md)
+  is exported, and the report template calls it through the public API.
+
 ## ucitsfolio 0.2.1
 
 - [`var_historical()`](https://albertobergamo.github.io/ucitsfolio/reference/var_historical.md)

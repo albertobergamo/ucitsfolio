@@ -44,6 +44,7 @@
 <h2 class="pkg-version" data-toc-text="development version" id="ucitsfolio-development-version">ucitsfolio (development version)<a class="anchor" aria-label="anchor" href="#ucitsfolio-development-version"></a></h2>
 <ul><li><p>The R-CMD-check workflow matches riskbench: macOS release, Windows release, Ubuntu release, Ubuntu devel and Ubuntu oldrel-1. Build arguments stay <code>--no-manual</code> and <code>--compact-vignettes=gs+qpdf</code>. <code>r-lib/actions/setup-r</code> sets <code>NOT_CRAN=true</code>, and <code>actions/checkout</code> is v6.</p></li>
 <li><p>Declare <code>tidyr</code> in Suggests. <code>vignettes/ucitsfolio.Rmd</code> calls <code><a href="https://tidyr.tidyverse.org/reference/pivot_wider.html" class="external-link">tidyr::pivot_wider()</a></code> in a chunk that is not evaluated.</p></li>
+<li><p><code><a href="../reference/check_ucits_feasible.html">check_ucits_feasible()</a></code> is exported, and the report template calls it through the public API.</p></li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.2.1" id="ucitsfolio-021">ucitsfolio 0.2.1<a class="anchor" aria-label="anchor" href="#ucitsfolio-021"></a></h2>
