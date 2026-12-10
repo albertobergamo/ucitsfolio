@@ -2,6 +2,12 @@
 
 ## ucitsfolio (development version)
 
+- The R-CMD-check workflow matches riskbench: macOS release, Windows
+  release, Ubuntu release, Ubuntu devel and Ubuntu oldrel-1. Build
+  arguments stay `--no-manual` and `--compact-vignettes=gs+qpdf`.
+  `r-lib/actions/setup-r` sets `NOT_CRAN=true`, and `actions/checkout`
+  is v6.
+
 - Declare `tidyr` in Suggests. `vignettes/ucitsfolio.Rmd` calls
   [`tidyr::pivot_wider()`](https://tidyr.tidyverse.org/reference/pivot_wider.html)
   in a chunk that is not evaluated.
