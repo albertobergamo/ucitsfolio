@@ -5,11 +5,15 @@ Authors@R: person("Alberto", "Bergamo", email = "albibergamo@gmail.com", role = 
 Description: S4 classes for assets, portfolios and strategies, and portfolio
     constraints including the issuer-level UCITS 5/10/40 diversification rule.
     Covariance estimation by Ledoit-Wolf shrinkage or random-matrix eigenvalue
-    clipping feeds quadratic-programming optimisation (minimum variance,
-    mean-variance and maximum Sharpe). A rolling-window backtest with
-    transaction costs records a constraint compliance log.
+    clipping (Ledoit and Wolf (2004) <doi:10.1016/S0047-259X(03)00096-4>;
+    Laloux, Cizeau, Bouchaud and Potters (1999)
+    <doi:10.1103/PhysRevLett.83.1467>) feeds quadratic-programming
+    optimisation (minimum variance, mean-variance and maximum Sharpe). A
+    rolling-window backtest with transaction costs records a constraint
+    compliance log.
 License: GPL-3
 Encoding: UTF-8
+Language: en-GB
 Roxygen: list(markdown = TRUE)
 Depends: R (>= 4.1.0)
 Imports: methods, stats, quadprog

@@ -64,7 +64,7 @@ returns_from_prices <- function(prices, period = c("weekly", "monthly", "daily")
 #' @return A T x N matrix of simple returns, see [returns_from_prices()].
 #' @seealso [portfolio_report()]
 #' @examples
-#' \dontrun{
+#' if (interactive() && requireNamespace("tidyquant", quietly = TRUE)) {
 #' r <- fetch_returns(c("AAPL", "MSFT", "JPM", "XOM"), from = "2020-01-01")
 #' dim(r)
 #' }
