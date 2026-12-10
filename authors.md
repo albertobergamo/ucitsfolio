@@ -7,7 +7,7 @@
 ## Citation
 
 Source:
-[`DESCRIPTION`](https://github.com/albertobergamo/ucitsfolio/blob/main/DESCRIPTION)
+[`DESCRIPTION`](https://github.com/albertobergamo/ucitsfolio/blob/v0.3.0/DESCRIPTION)
 
 Bergamo A (2026). *ucitsfolio: Constrained Portfolio Construction with
 the UCITS 5/10/40 Rule*. R package version 0.3.0,
