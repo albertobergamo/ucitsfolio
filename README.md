@@ -5,7 +5,7 @@ Constrained portfolio construction in R with the UCITS 5/10/40 issuer diversific
 <!-- badges: start -->
 [![R-CMD-check](https://github.com/albertobergamo/ucitsfolio/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/albertobergamo/ucitsfolio/actions/workflows/R-CMD-check.yaml)
 [![pkgdown site](https://img.shields.io/badge/docs-pkgdown-blue)](https://albertobergamo.github.io/ucitsfolio/)
-[![License: GPL-3](https://img.shields.io/badge/license-GPL--3-blue.svg)](LICENSE.md)
+[![License: GPL-3](https://img.shields.io/badge/license-GPL--3-blue.svg)](https://github.com/albertobergamo/ucitsfolio/blob/main/LICENSE.md)
 [![Lifecycle: experimental](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](https://lifecycle.r-lib.org/articles/stages.html#experimental)
 <!-- badges: end -->
 
