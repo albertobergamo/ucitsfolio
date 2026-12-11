@@ -1,3 +1,7 @@
+# ucitsfolio 0.3.2
+
+* The README licence badge links to LICENSE.md on GitHub (the file is not in the package).
+
 # ucitsfolio 0.3.1
 
 * `portfolio_report()` writes to `tempdir()` by default (CRAN policy; pass
